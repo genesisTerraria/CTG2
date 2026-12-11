@@ -6,7 +6,7 @@ Items: {
 		Tooltip:
 			'''
 			Left click to thrust, hold up to 0.5s to charge for 20 to 29 damage
-			Every 3 spear hits on players unlocks one overhead judgment: right click for a heavy hammer swing that deals 38 damage
+			Every 3 spear hits on players unlocks one overhead judgment: right click for a heavy hammer swing that deals 35 damage and restores 20 shield health when it hits a player
 			The spear and hammer have separate cooldowns, so you can chain them
 			'''
 	}
@@ -16,8 +16,8 @@ Items: {
 		Tooltip:
 			'''
 			Hold left or right click to raise a holy ward toward the cursor
-			Takes 3/4 of blocked hits from the front, you take the rest, and you cannot be knocked back
-			Recharges 8 shield health per second; breaks at 0 and cannot be raised below 16
+			Takes 2/3 of blocked hits from the front, you take the rest, and you cannot be knocked back
+			Recharges 8 shield health per second, starting 1 second after you stop blocking; breaks at 0 and cannot be raised below 16
 			Slows your walk while raised, but never stops you
 			'''
 	}

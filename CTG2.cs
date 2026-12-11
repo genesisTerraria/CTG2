@@ -188,7 +188,8 @@ namespace CTG2
         BarrierFallen = 142,    // server to all clients: a gem barrier went down (team)
     SyncPaladinShield = 143, // client to server to the other clients: a Paladin's shield state (raised, aim, health)
     GrantAvalon = 144,      // client to server to one client: a Paladin's Avalon bolt reached this teammate (byte target)
-    SyncTestMode = 145      // server to all clients: whether /testmode is on
+    SyncTestMode = 145,     // server to all clients: whether /testmode is on
+    PaladinDash = 146       // client to server to the other clients: a Paladin's shield bash dash (active, velocity, position)
     }
 
     public class CTG2 : Mod
@@ -1884,6 +1885,31 @@ namespace CTG2
                     else
                     {
                         Main.LocalPlayer.AddBuff(ModContent.BuffType<global::CTG2.Content.Buffs.WardOfAvalon>(), PaladinAbilityPlayer.AvalonBuffTicks);
+                    }
+
+                    break;
+                }
+                case (byte)MessageType.PaladinDash:
+                {
+                    int dashOwner = Main.netMode == NetmodeID.Server ? whoAmI : reader.ReadByte();
+                    if (Main.netMode == NetmodeID.Server) reader.ReadByte();
+                    if (dashOwner >= Main.maxPlayers) break;
+
+                    bool dashActive = reader.ReadBoolean();
+                    Vector2 dashVelocity = reader.ReadVector2();
+                    Vector2 dashPosition = reader.ReadVector2();
+
+                    Main.player[dashOwner].GetModPlayer<global::CTG2.Content.Items.PaladinAbilityPlayer>().ApplyRemoteDash(dashActive, dashVelocity, dashPosition);
+
+                    if (Main.netMode == NetmodeID.Server)
+                    {
+                        ModPacket dashRelay = mod.GetPacket();
+                        dashRelay.Write((byte)MessageType.PaladinDash);
+                        dashRelay.Write((byte)dashOwner);
+                        dashRelay.Write(dashActive);
+                        dashRelay.WriteVector2(dashVelocity);
+                        dashRelay.WriteVector2(dashPosition);
+                        dashRelay.Send(-1, dashOwner);
                     }
 
                     break;
