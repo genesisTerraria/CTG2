@@ -493,9 +493,10 @@ namespace CTG2.Content
                 class2PassiveCounter = 0;
             }
 
-            if (class2PassiveCounter >= 2 * 30)
+            // Was 60 (about 3 seconds as it plays); 80 makes the wait a third longer, about 4 seconds.
+            if (class2PassiveCounter >= 80)
             {
-                Player.AddBuff(BuffID.Invisibility, 30 * 60);
+                Player.AddBuff(BuffID.Invisibility, 25 * 60);
 
                 playedSound = false;
 
@@ -550,8 +551,6 @@ namespace CTG2.Content
 
         private void NinjaOnUse()
         {
-            Player.AddBuff(BuffID.Swiftness, 6 * 60);
-            Player.AddBuff(BuffID.Weak, 6 * 60);
             Player.AddBuff(BuffID.Silenced, 6 * 60);
 
             for (int i = 0; i < Player.MaxBuffs; i++)
@@ -1010,6 +1009,18 @@ namespace CTG2.Content
         }
 
 
+        /// <summary>Sets off the Miner's own live grenade at once (the game explodes a grenade when its timer reaches 3).</summary>
+        private void DetonateMinerGrenade()
+        {
+            foreach (Projectile projectile in Main.projectile)
+            {
+                if (!projectile.active || projectile.owner != Player.whoAmI || projectile.type != ProjectileID.BouncyGrenade || projectile.timeLeft <= 3) continue;
+
+                projectile.timeLeft = 3;
+                projectile.netUpdate = true;
+            }
+        }
+
         private void MinerOnUse2()
         {
             Vector2 direction = Main.MouseWorld - Player.Center;
@@ -1025,7 +1036,7 @@ namespace CTG2.Content
                 Player.Center,
                 velocity,
                 ProjectileID.BouncyGrenade,
-                10,
+                20, // 20 to enemies; the thrower takes half of it (see GrenadeOverrides)
                 0,
                 Player.whoAmI
             );
@@ -1363,7 +1374,7 @@ namespace CTG2.Content
             if (direction != Vector2.Zero)
                 direction.Normalize();
 
-            float speed = 13f;
+            float speed = 13f * 0.85f; // 15% slower than before
             Vector2 velocity = direction * speed;
 
             Projectile.NewProjectile(
@@ -1618,7 +1629,7 @@ namespace CTG2.Content
                         break;
 
                     case 6:
-                        SetCooldown(6);
+                        SetCooldown(12);
                         FishermanOnUse();
 
                         break;
@@ -1705,6 +1716,10 @@ namespace CTG2.Content
                         break;
                 }
             }
+
+            // Miner: pressing ability 2 again while its grenade is still flying sets it off early.
+            if (CTG2.Ability2Keybind.JustPressed && selectedClass == 10 && playerManager.playerState == PlayerManager.PlayerState.Active)
+                DetonateMinerGrenade();
 
             if (CTG2.Ability2Keybind.JustPressed && cooldown2 == 0 && playerManager.playerState == PlayerManager.PlayerState.Active && !Player.HasBuff(BuffID.Webbed)) // Only activate if not on cooldown
             {

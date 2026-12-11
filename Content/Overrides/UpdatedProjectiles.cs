@@ -406,6 +406,19 @@ public class ModifyHurtModPlayer : ModPlayer
         // OnHurt re-fires on the server and on every remote client. Now that it's synced, gate them so they still fire once
         bool attackerIsLocal = attackerIndex == Main.myPlayer;
 
+        // Fisherman: being hit cancels a hook that has caught on something, like foliage tendrils (a Miner pickaxe hit doesn't).
+        bool hitByPickaxe = attackerIndex >= 0 && attackerIndex < Main.maxPlayers
+            && (Main.player[attackerIndex].HeldItem.type == ModContent.ItemType<UpgradedShardstonePickaxe>()
+                || Main.player[attackerIndex].HeldItem.type == ModContent.ItemType<ShardstonePickaxe>());
+        if (!hitByPickaxe && Player.whoAmI == Main.myPlayer)
+        {
+            foreach (Projectile hook in Main.projectile)
+            {
+                if (hook.active && hook.owner == Player.whoAmI && hook.type == ProjectileID.FishHook && hook.ai[0] == 2f)
+                    hook.Kill();
+            }
+        }
+
         if (projIndex >= 0 && projIndex < Main.maxProjectiles)
         {
             Projectile proj = Main.projectile[projIndex];

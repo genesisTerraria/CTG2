@@ -44,13 +44,9 @@ namespace CTG2.Content.Overrides
 
             if (player.whoAmI == projectile.owner)
             {
-                if (type == ProjectileID.StickyGrenade)
-                {
-                    modifiers.FinalDamage *= 0.5f;
-                }
-
                 if (type == ProjectileID.BouncyGrenade)
                 {
+                    modifiers.FinalDamage *= 0.5f; // thrown for 20; the thrower takes 10
                     modifiers.Knockback *= 2f;
                 }
             }
