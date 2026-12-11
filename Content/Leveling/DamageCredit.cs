@@ -101,19 +101,16 @@ public class DamageCredit : ModSystem
         int real = byAttacker.Count(pair => pair.Value / total >= LevelingRules.MinShareForPoolBonus);
         float poolBonus = Math.Min(LevelingRules.PoolBonusCap, LevelingRules.PoolBonusPerExtraContributor * Math.Max(0, real - 1));
         float pool = LevelingRules.KillPool * (1f + poolBonus);
-
-        PlayerManager victimManager = victim.GetModPlayer<PlayerManager>();
-        int respawnSeconds = victimManager.currentClass?.RespawnTime ?? (int)LevelingRules.NeutralRespawnSeconds;
-        float respawn = LevelingRules.RespawnMultiplier(respawnSeconds);
         int victimLevel = victim.GetModPlayer<PlayerLevel>().Level;
 
+        // The pool does not depend on the victim's class; each contributor's share is scaled by the level difference only.
         foreach (KeyValuePair<int, float> pair in byAttacker)
         {
             Player attacker = Main.player[pair.Key];
             if (attacker == null || !attacker.active) continue;
 
             PlayerLevel level = attacker.GetModPlayer<PlayerLevel>();
-            float multiplier = LevelingRules.ClampMultiplier(respawn * LevelingRules.CatchUpMultiplier(victimLevel, level.Level));
+            float multiplier = LevelingRules.ClampMultiplier(LevelingRules.CatchUpMultiplier(victimLevel, level.Level));
             int xp = (int)Math.Round(pool * (pair.Value / total) * multiplier);
             level.ServerAddXp(xp);
             Console.WriteLine($"[Leveling] {attacker.name} gets {xp} XP for killing {victim.name} (share {pair.Value / total:P0}, x{multiplier:0.00}).");

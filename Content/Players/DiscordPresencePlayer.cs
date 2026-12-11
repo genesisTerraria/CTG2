@@ -12,6 +12,9 @@ public class DiscordPresencePlayer : ModPlayer
     {
         if (Main.netMode == NetmodeID.Server)
         {
+            // Before the identity is removed: the beta gamemode keeps their level for a rejoin.
+            Player.GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().StashForRejoin();
+
             ModContent.GetInstance<NeatQueueTeamAssignmentSystem>()
                 .UnregisterWhoAmI(Player.whoAmI);
         }

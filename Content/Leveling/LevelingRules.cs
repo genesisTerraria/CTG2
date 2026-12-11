@@ -15,10 +15,10 @@ public static class LevelingRules
     public const int MaxXp = (MaxLevel - 1) * XpPerLevel;
 
     // Stat bonuses at level L are (L - 1) / (MaxLevel - 1) of these maximums.
-    public const float MaxDamageBonus = 1f;
-    public const float MaxHealthBonus = 1f;
-    public const float MaxRegenBonus = 1f;
-    public const float MaxMiningSpeedBonus = 1f;
+    public const float MaxDamageBonus = 0.5f;
+    public const float MaxHealthBonus = 0.5f;
+    public const float MaxRegenBonus = 0.5f;
+    public const float MaxMiningSpeedBonus = 0.5f;
     /// <summary>Ability cooldowns shrink by up to this fraction at level 20.</summary>
     public const float MaxCooldownReduction = 0.25f;
     /// <summary>Damage reduction at the maximum level, as a fraction of damage taken (0.25 = 25% less).</summary>
@@ -28,8 +28,8 @@ public static class LevelingRules
 
     // Player kills.
     public const int MobKillXp = 50;
-    public const int BaseOfferingXp = 500;
-    public const int MidOfferingXp = 750;
+    public const int BaseOfferingXp = 400;
+    public const int MidOfferingXp = 600;
     /// <summary>Seconds a player stands still at an altar to cash in one offering.</summary>
     public const int CashInTicks = 105;
     public const int CourtyardRespawnTicks = 30 * 60;
@@ -39,7 +39,7 @@ public static class LevelingRules
     public const int MidFirstSpawnTicks = 120 * 60;
 
     /// <summary>Gem barrier: health, XP per point of player damage dealt to it, and the window over which it decays away.</summary>
-    public const int BarrierHealth = 600;
+    public const int BarrierHealth = 1000;
     /// <summary>The bonus for a barrier that took full player damage; each player gets their share of it (pool / health XP per point).</summary>
     public const int BarrierXpPool = 2500;
     public const float BarrierXpPerDamage = BarrierXpPool / (float)BarrierHealth;
@@ -48,7 +48,8 @@ public static class LevelingRules
     public const int BarrierDecayStartTicks = 5 * 60 * 60;
     public const int BarrierDecayEndTicks = 10 * 60 * 60;
 
-    public const float KillPool = 1200f;
+    /// <summary>XP for a player kill with one contributor; the same for every class. Grows with contributors, split by damage share.</summary>
+    public const float KillPool = 900f;
     public const float PoolBonusPerExtraContributor = 0.1f;
     public const float PoolBonusCap = 0.4f;
     /// <summary>A contributor only counts toward the pool bonus if they hold at least this share of the total credit.</summary>

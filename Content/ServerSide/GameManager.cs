@@ -247,6 +247,7 @@ public class GameManager : ModSystem
 
         // A new match: everyone starts again at level 1 with no damage credit.
         global::CTG2.Content.Leveling.DamageCredit.Clear();
+        global::CTG2.Content.Leveling.PlayerLevel.ClearSaved();
         for (int p = 0; p < Main.maxPlayers; p++)
         {
             if (Main.player[p] != null && Main.player[p].active)
@@ -1832,6 +1833,9 @@ public class GameManager : ModSystem
             classPacket.Write(otherClass);
             classPacket.Send(toClient: playerIndex);
         }
+
+        // A player rejoining mid-match gets their level back (by name here; by Discord ID when that registers).
+        Main.player[playerIndex].GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().TryRestore();
 
         // ...and everyone's XP, so the joining player's level display and bonuses match.
         for (int i = 0; i < Main.maxPlayers; i++)

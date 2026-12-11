@@ -97,6 +97,10 @@ public class NeatQueueTeamAssignmentSystem : ModSystem
 
         TryAssignByDiscordId(discordId);
 
+        // Beta gamemode: a player coming back gets the level they had earlier in the match.
+        if (whoAmI >= 0 && whoAmI < Main.maxPlayers)
+            Main.player[whoAmI].GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().TryRestore();
+
         // The final queued player identifying may complete the roster here
         TryMarkPlayersReady();
     }

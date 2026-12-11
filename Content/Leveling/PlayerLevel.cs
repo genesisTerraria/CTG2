@@ -25,6 +25,76 @@ public class PlayerLevel : ModPlayer
     /// <summary>Multiplier for ability cooldowns: 1 at level 1, down to 0.75 at level 20 (1 outside the beta gamemode).</summary>
     public float CooldownMultiplier => 1f - LevelingRules.MaxCooldownReduction * Bonus;
 
+    // ---- Keeping XP when a player leaves and rejoins during a match (server) ----
+
+    // Saved values by key: "d:<discord id>" or "n:<player name>"; wiped when a match starts.
+    record struct SavedStats(int Xp, int MobKills, int Kills, int Deaths, int Damage, int DamageTaken, int GemPickups, int GemCaptures);
+
+    static readonly System.Collections.Generic.Dictionary<string, SavedStats> s_Saved = new();
+
+    public static void ClearSaved() => s_Saved.Clear();
+
+    static System.Collections.Generic.IEnumerable<string> KeysFor(Player player)
+    {
+        if (Main.netMode == NetmodeID.Server
+            && Terraria.ModLoader.ModContent.GetInstance<Content.ServerSide.NeatQueueTeamAssignmentSystem>().TryGetDiscordIdentity(player.whoAmI, out string discordId, out _)
+            && !string.IsNullOrEmpty(discordId))
+            yield return "d:" + discordId;
+
+        yield return "n:" + player.name;
+    }
+
+    /// <summary>Called as a player disconnects: remembers their XP, mob kills and scoreboard stats for this match under their Discord ID and name.</summary>
+    public void StashForRejoin()
+    {
+        if (Main.netMode != NetmodeID.Server || !LevelingRules.Enabled) return;
+        var pm = Player.GetModPlayer<global::CTG2.Content.ClientSide.PlayerManager>();
+        var stats = new SavedStats(Xp, MobKills, pm.kills, pm.deaths, pm.damage, pm.damageTaken, pm.gemPickups, pm.gemCaptures);
+        if (stats == default) return;
+
+        foreach (string key in KeysFor(Player)) s_Saved[key] = stats;
+    }
+
+    /// <summary>
+    /// Called when a player joins or their Discord ID registers: gives back what they had earlier this match. Only to a player who has
+    /// nothing yet, and an entry is used once. The Discord ID is tried before the name.
+    /// </summary>
+    public void TryRestore()
+    {
+        if (Main.netMode != NetmodeID.Server || !LevelingRules.Enabled) return;
+
+        var pm = Player.GetModPlayer<global::CTG2.Content.ClientSide.PlayerManager>();
+        if (Xp > 0 || MobKills > 0 || pm.kills > 0 || pm.deaths > 0 || pm.damage > 0 || pm.damageTaken > 0 || pm.gemPickups > 0 || pm.gemCaptures > 0) return;
+
+        foreach (string key in KeysFor(Player))
+        {
+            if (!s_Saved.TryGetValue(key, out var saved)) continue;
+
+            // Both of their keys go, so the old name entry can't restore a second time.
+            foreach (string other in KeysFor(Player)) s_Saved.Remove(other);
+
+            Xp = saved.Xp;
+            MobKills = saved.MobKills;
+            pm.kills = saved.Kills;
+            pm.deaths = saved.Deaths;
+            pm.damage = saved.Damage;
+            pm.damageTaken = saved.DamageTaken;
+            pm.gemPickups = saved.GemPickups;
+            pm.gemCaptures = saved.GemCaptures;
+            Broadcast();
+
+            // The player's own copy of kills, deaths and damage.
+            ModPacket kdr = Mod.GetPacket();
+            kdr.Write((byte)MessageType.UpdatePlayerKDR);
+            kdr.Write(Player.whoAmI);
+            kdr.Write(pm.kills);
+            kdr.Write(pm.deaths);
+            kdr.Write(pm.damage);
+            kdr.Send(toClient: Player.whoAmI);
+            return;
+        }
+    }
+
     // ---- Changing XP (server, or single player) ----
 
     /// <summary>Adds XP and tells everyone. Does nothing on a client.</summary>
