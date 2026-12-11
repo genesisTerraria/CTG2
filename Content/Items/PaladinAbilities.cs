@@ -42,6 +42,36 @@ namespace CTG2.Content.Items
 
         public bool Dashing => m_DashTicksLeft > 0;
 
+        // Other players' dashes: the owner sends its velocity and position every dash tick (like the omni-directional dash accessory).
+        private int m_RemoteDashTicks;
+        private Vector2 m_RemoteVelocity;
+
+        private void SendDash(bool active)
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient) return;
+
+            ModPacket packet = Mod.GetPacket();
+            packet.Write((byte)MessageType.PaladinDash);
+            packet.Write((byte)Player.whoAmI);
+            packet.Write(active);
+            packet.WriteVector2(Player.velocity);
+            packet.WriteVector2(Player.position);
+            packet.Send();
+        }
+
+        public void ApplyRemoteDash(bool active, Vector2 velocity, Vector2 position)
+        {
+            if (Player.whoAmI == Main.myPlayer) return;
+
+            Player.velocity = velocity;
+            // Close enough to keep moving on its own; far off (a late or dropped packet) snaps to where the owner is.
+            if (Vector2.DistanceSquared(Player.position, position) > 24f * 24f)
+                Player.position = position;
+
+            m_RemoteVelocity = velocity;
+            m_RemoteDashTicks = active ? 4 : 0;
+        }
+
         // The Paladin has no mana at all, whatever the kit gives it (the Mana Regeneration Band, for one).
         public override void PostUpdateEquips()
         {
@@ -104,6 +134,7 @@ namespace CTG2.Content.Items
             Player.velocity = Vector2.Zero;
             Player.GetModPlayer<PaladinShieldPlayer>().Bashing = false;
             EndBashHit();
+            SendDash(false);
         }
 
         private void EndBashHit()
@@ -116,6 +147,19 @@ namespace CTG2.Content.Items
 
         public override void PreUpdateMovement()
         {
+            if (Player.whoAmI != Main.myPlayer)
+            {
+                // Someone else's dash: keep the last velocity they sent, with the afterimages, until the packets stop.
+                if (m_RemoteDashTicks > 0)
+                {
+                    m_RemoteDashTicks--;
+                    Player.velocity = m_RemoteVelocity;
+                    Player.fallStart = (int)(Player.position.Y / 16f);
+                    Player.armorEffectDrawShadow = true;
+                }
+                return;
+            }
+
             if (!Dashing) return;
 
             Player.velocity = m_DashDirection * DashSpeed;
@@ -123,18 +167,23 @@ namespace CTG2.Content.Items
             Player.armorEffectDrawShadow = true;
             Player.direction = m_DashDirection.X >= 0f ? 1 : -1;
 
-            if (--m_DashTicksLeft <= 0)
+            bool lastTick = --m_DashTicksLeft <= 0;
+            if (lastTick)
             {
                 Player.velocity *= 0.35f;
                 Player.GetModPlayer<PaladinShieldPlayer>().Bashing = false;
                 EndBashHit();
             }
+
+            SendDash(!lastTick);
         }
 
         // ---- damage taken: regeneration -------------------------------------------------------------------------------------
 
         public override void OnHurt(Player.HurtInfo info)
         {
+            CountHitFromLocalPaladin(info);
+
             if (Player.whoAmI != Main.myPlayer) return;
 
             // Hit during the dash: all of that damage comes back over 5 seconds.
@@ -148,6 +197,39 @@ namespace CTG2.Content.Items
                 Player.ClearBuff(avalon);
                 AddRegen(info.Damage / 2f);
                 SoundEngine.PlaySound(SoundID.Item50.WithPitchOffset(0.3f), Player.Center);
+            }
+        }
+
+        /// <summary>
+        /// A player-versus-player projectile never calls its own OnHitPlayer, but the victim's Hurt runs on the attacker's client too.
+        /// So the Paladin's player hits (spear count, hammer and shield bash effects) are read here, on the victim, when the source is the local player.
+        /// </summary>
+        private void CountHitFromLocalPaladin(Player.HurtInfo info)
+        {
+            if (Main.dedServ || Player.whoAmI == Main.myPlayer) return;
+
+            PlayerDeathReason source = info.DamageSource;
+            if (source.SourcePlayerIndex != Main.myPlayer) return;
+
+            int type = source.SourceProjectileType;
+            Player attacker = Main.LocalPlayer;
+
+            if (type == ModContent.ProjectileType<VerdictSpear>())
+            {
+                attacker.GetModPlayer<VerdictPlayer>().AddHit();
+            }
+            else if (type == ModContent.ProjectileType<VerdictHammer>())
+            {
+                VerdictHammer.ApplyHitEffect(Player.Center);
+            }
+            else if (type == ModContent.ProjectileType<PaladinBashHit>())
+            {
+                PaladinBashHit.ImpactParticles(Player.Center);
+                attacker.AddBuff(BuffID.Swiftness, 2 * 60);
+
+                var shield = attacker.GetModPlayer<PaladinShieldPlayer>();
+                shield.Health = Math.Min(PaladinShieldPlayer.MaxHealth, shield.Health + BashShieldRestore);
+                SoundEngine.PlaySound(SoundID.Item37.WithPitchOffset(-0.2f), Player.Center);
             }
         }
 
@@ -290,7 +372,7 @@ namespace CTG2.Content.Items
         }
 
         /// <summary>A burst of white and golden sparks where the shield slams into someone.</summary>
-        private static void ImpactParticles(Vector2 position)
+        internal static void ImpactParticles(Vector2 position)
         {
             if (Main.dedServ) return;
 
@@ -305,17 +387,6 @@ namespace CTG2.Content.Items
 
         public override void ModifyHitPlayer(Player target, ref Player.HurtModifiers modifiers) => modifiers.Knockback *= 0f;
 
-        public override void OnHitPlayer(Player target, Player.HurtInfo info)
-        {
-            if (Projectile.owner != Main.myPlayer) return;
-
-            ImpactParticles(target.Center);
-            Main.player[Projectile.owner].AddBuff(BuffID.Swiftness, 2 * 60);
-
-            var shield = Main.player[Projectile.owner].GetModPlayer<PaladinShieldPlayer>();
-            shield.Health = Math.Min(PaladinShieldPlayer.MaxHealth, shield.Health + PaladinAbilityPlayer.BashShieldRestore);
-            SoundEngine.PlaySound(SoundID.Item37.WithPitchOffset(-0.2f), target.Center);
-        }
     }
 
     /// <summary>

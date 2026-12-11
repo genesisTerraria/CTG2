@@ -79,7 +79,8 @@ namespace CTG2.Content.Items
         public const float MaxHealth = 80f;
         public const float MinToRaise = 16f;
         public const float RegenPerSecond = 8f;
-        public const float ShieldShare = 0.75f;      // the shield takes this much of a blocked hit, the player the rest
+        public const float ShieldShare = 2f / 3f;    // the shield takes this much of a blocked hit, the player the rest
+        public const int RegenDelayTicks = 60;       // the shield's health starts coming back this long after it stops blocking
         public const int CooldownTicks = 60;         // after lowering the shield (let go, or it broke)
         public const float WalkSpeedFactor = 0.5f;   // same slow as the Archer's charged luminite arrow
         // A hit blocks when its source is within this angle of where the shield points.
@@ -91,6 +92,7 @@ namespace CTG2.Content.Items
         public float AimAngle;
 
         private int m_Cooldown;
+        private int m_RegenDelay;
         private bool m_NeedRelease;   // the shield broke while the button was held: the button must be let go first
         private int m_ResendTimer;
         private bool m_SentUp;
@@ -166,7 +168,11 @@ namespace CTG2.Content.Items
 
             if (!wantUp) m_NeedRelease = false;
 
-            Health = Math.Min(MaxHealth, Health + RegenPerSecond / 60f);
+            // Health only comes back once the shield has been down for a moment (any raised time or blocked hit restarts the wait).
+            if (Up) m_RegenDelay = RegenDelayTicks;
+            else if (m_RegenDelay > 0) m_RegenDelay--;
+            else Health = Math.Min(MaxHealth, Health + RegenPerSecond / 60f);
+
             if (m_Cooldown > 0 && --m_Cooldown == 0 && alive)
                 SoundEngine.PlaySound(SoundID.MaxMana.WithVolumeScale(Main.soundVolume * 2f), Player.Center);
 
@@ -220,6 +226,7 @@ namespace CTG2.Content.Items
             Bashing = false;
             Health = MaxHealth;
             m_Cooldown = 0;
+            m_RegenDelay = 0;
             m_NeedRelease = false;
         }
 
@@ -250,7 +257,10 @@ namespace CTG2.Content.Items
 
             // Only the owner changes the real health; other clients just show the reduced hit.
             if (Player.whoAmI == Main.myPlayer)
+            {
                 Health -= absorbed;
+                m_RegenDelay = RegenDelayTicks;
+            }
 
             info.Damage = Math.Max(1, total - (int)Math.Round(absorbed));
         }
@@ -409,7 +419,7 @@ namespace CTG2.Content.Items
 
             if (!TryGetShieldSprite(out Texture2D texture, out Rectangle source)) return;
             Vector2 origin = source.Size() / 2f;
-            const float spriteScale = 1.35f;
+            const float spriteScale = 1.35f * 0.8f;
 
             float angle = shield.AimAngle;
             Vector2 position = player.Center + angle.ToRotationVector2() * DistanceFromPlayer + new Vector2(0f, player.gfxOffY);

@@ -13,14 +13,15 @@ namespace CTG2.Content.Items
 {
     /// <summary>
     /// The Paladin's weapon. Left click: a spear thrust that can be charged for up to half a second (20 to 29 damage).
-    /// Right click: after every third spear hit, one heavy overhead "judgment" hammer swing (38 damage).
+    /// Right click: after every third spear hit, one heavy overhead "judgment" hammer swing (35 damage, and it restores shield health on a player hit).
     /// The spear and hammer each have their own cooldown, so they can be chained. The swings themselves are the two projectiles below.
     /// </summary>
     public class Verdict : ModItem
     {
         public const int SpearBaseDamage = 20;
         public const float SpearFullChargeDamage = 29f;
-        public const float HammerDamage = 38f;
+        public const float HammerDamage = 35f;
+        public const float HammerShieldRestore = 20f;
 
         public override string Texture => "Terraria/Images/Item_3836"; // the spear's icon
 
@@ -338,11 +339,7 @@ namespace CTG2.Content.Items
             return Collision.CheckAABBvLineCollision(targetHitbox.TopLeft(), targetHitbox.Size(), start, end, 28f, ref point);
         }
 
-        public override void OnHitPlayer(Player target, Player.HurtInfo info)
-        {
-            if (Projectile.owner == Main.myPlayer) Owner.GetModPlayer<VerdictPlayer>().AddHit();
-        }
-
+        // Hits on players are counted by PaladinAbilityPlayer.OnHurt (a player-versus-player projectile never calls OnHitPlayer).
         // Only counts in test mode (/testmode), so the hammer can be tried without other players.
         public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
         {
@@ -483,6 +480,27 @@ namespace CTG2.Content.Items
             Vector2 end = start + direction * ClearDistance(start, direction, HammerLength);
             float point = 0f;
             return Collision.CheckAABBvLineCollision(targetHitbox.TopLeft(), targetHitbox.Size(), start, end, 46f, ref point);
+        }
+
+        // Player hits are handled by PaladinAbilityPlayer.OnHurt; in test mode a mob hit restores the shield too.
+        public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
+        {
+            if (Projectile.owner == Main.myPlayer && global::CTG2.Content.Commands.TestMode.Enabled)
+                ApplyHitEffect(target.Center);
+        }
+
+        /// <summary>On-hit effect: the shield recovers some health (the owner's client only).</summary>
+        public static void ApplyHitEffect(Vector2 position)
+        {
+            var shield = Main.LocalPlayer.GetModPlayer<PaladinShieldPlayer>();
+            shield.Health = Math.Min(PaladinShieldPlayer.MaxHealth, shield.Health + Verdict.HammerShieldRestore);
+
+            SoundEngine.PlaySound(SoundID.Item29.WithPitchOffset(0.4f).WithVolumeScale(1.2f), position);
+            for (int i = 0; i < 14; i++)
+            {
+                Dust dust = Dust.NewDustPerfect(position + Main.rand.NextVector2Circular(12f, 12f), DustID.GoldFlame, Main.rand.NextVector2Circular(4f, 4f), 0, default, 1.5f);
+                dust.noGravity = true;
+            }
         }
 
         public override bool PreDraw(ref Color lightColor)
