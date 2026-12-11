@@ -21,7 +21,7 @@ namespace CTG2.Content.Items
         public const int SpearBaseDamage = 20;
         public const float SpearFullChargeDamage = 29f;
         public const float HammerDamage = 35f;
-        public const float HammerShieldRestore = 20f;
+        public const float HammerShieldRestore = 15f;
 
         public override string Texture => "Terraria/Images/Item_3836"; // the spear's icon
 
