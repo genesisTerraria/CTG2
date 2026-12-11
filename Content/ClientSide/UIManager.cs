@@ -341,7 +341,7 @@ public class UIManager : ModSystem
 
             iconSize = 32;
             centerX = Main.screenWidth / 2 - 48;
-            centerY = Main.screenHeight - 32;
+            centerY = Main.screenHeight - 40;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
 
             // Draw first ability icon
@@ -391,7 +391,7 @@ public class UIManager : ModSystem
 
             iconSize = 32;
             centerX = Main.screenWidth / 2 - 48;
-            centerY = Main.screenHeight - 32;
+            centerY = Main.screenHeight - 40;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
 
             // Draw first ability icon
@@ -441,7 +441,7 @@ public class UIManager : ModSystem
 
             iconSize = 32;
             centerX = Main.screenWidth / 2 - 48;
-            centerY = Main.screenHeight - 32;
+            centerY = Main.screenHeight - 40;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
 
             // Draw first ability icon
@@ -493,7 +493,7 @@ public class UIManager : ModSystem
 
             iconSize = 32;
             centerX = Main.screenWidth / 2 - 72;
-            centerY = Main.screenHeight - 32;
+            centerY = Main.screenHeight - 40;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
 
             // Draw first ability icon
@@ -562,7 +562,7 @@ public class UIManager : ModSystem
 
             iconSize = 32;
             centerX = Main.screenWidth / 2 - 48;
-            centerY = Main.screenHeight - 32;
+            centerY = Main.screenHeight - 40;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
 
             // Draw first ability icon
@@ -609,7 +609,7 @@ public class UIManager : ModSystem
 
             iconSize = 32;
             centerX = Main.screenWidth / 2 - 24;
-            centerY = Main.screenHeight - 32;
+            centerY = Main.screenHeight - 40;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
 
             if (cooldown <= 0)
@@ -639,7 +639,7 @@ public class UIManager : ModSystem
 
             iconSize = 32;
             centerX = Main.screenWidth / 2 - 48;
-            centerY = Main.screenHeight - 32;
+            centerY = Main.screenHeight - 40;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
 
             // Draw first ability icon
@@ -689,7 +689,7 @@ public class UIManager : ModSystem
 
             iconSize = 32;
             centerX = Main.screenWidth / 2 - 48;
-            centerY = Main.screenHeight - 32;
+            centerY = Main.screenHeight - 40;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
 
             // Draw first ability icon
@@ -739,7 +739,7 @@ public class UIManager : ModSystem
 
             iconSize = 32;
             centerX = Main.screenWidth / 2 - 48;
-            centerY = Main.screenHeight - 32;
+            centerY = Main.screenHeight - 40;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
 
             // Draw first ability icon
@@ -786,7 +786,7 @@ public class UIManager : ModSystem
 
             iconSize = 32;
             centerX = Main.screenWidth / 2 - 24;
-            centerY = Main.screenHeight - 32;
+            centerY = Main.screenHeight - 40;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
 
             if (cooldown <= 0)

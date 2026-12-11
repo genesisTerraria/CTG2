@@ -1,0 +1,8 @@
+{
+  "_help": "Copy this file to <mapname>.json (lowercase, same as the map's file in Content/MapSaves, e.g. kraken.json) and fill it in. Every rectangle is in tiles RELATIVE TO THE MAP'S TOP-LEFT corner (the map-paste point), so it stays correct wherever maps are pasted. x and y are the top-left tile of the rectangle. Courtyards and mid zones are areas where mobs wander and spawn (spawn points never overlap a tile, so leave open air); mid-altar is where players stand to cash in at mid. Anything left out is skipped: no entry means no mobs there / no mid altar. Base altars are the gems and need nothing here.",
+  "courtyard-blue": { "x": 0, "y": 0, "width": 24, "height": 14 },
+  "courtyard-red":  { "x": 0, "y": 0, "width": 24, "height": 14 },
+  "mid-blue":       { "x": 0, "y": 0, "width": 20, "height": 14 },
+  "mid-red":        { "x": 0, "y": 0, "width": 20, "height": 14 },
+  "mid-altar":      { "x": 0, "y": 0, "width": 4,  "height": 6 }
+}

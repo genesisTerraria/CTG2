@@ -135,6 +135,7 @@ public class ClassUI : UIState
         var gm = ModContent.GetInstance<GameManager>();
         if (gm == null) return "unknown";
 
+        if (gm.betaConfig) return "beta";
         if (gm.rngConfig) return "rng";
         if (gm.scrimsConfig) return "scrims";
         if (gm.pubsConfig) return "pubs";

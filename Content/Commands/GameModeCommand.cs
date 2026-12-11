@@ -12,7 +12,7 @@ namespace CTG2.Content.Commands
     {
         public override CommandType Type => CommandType.Chat;
         public override string Command => "gamemode";
-        public override string Description => "Sets the gamemode (pubs/scrims/rng)";
+        public override string Description => "Sets the gamemode (pubs/scrims/rng/beta)";
         public override string Usage => "/gamemode <mode>";
 
         public override void Action(CommandCaller caller, string input, string[] args)
@@ -32,7 +32,7 @@ namespace CTG2.Content.Commands
 
             string mode = args[0].ToLowerInvariant();
 
-            if (mode == "pubs" || mode == "scrims" || mode == "rng")
+            if (mode == "pubs" || mode == "scrims" || mode == "rng" || mode == "beta")
             {
                 ModPacket packet = ModContent.GetInstance<CTG2>().GetPacket();
                 packet.Write((byte)MessageType.RequestGamemodeChange);

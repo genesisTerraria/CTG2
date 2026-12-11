@@ -27,6 +27,10 @@ public class GameManager : ModSystem
 
     public int MatchTime { get; private set; }
 
+    /// <summary>0 = inactive, 1 = class selection, 2 = game active.</summary>
+    public int MatchStage => matchStage;
+    public string MapName => mapName;
+
     public GameTeam BlueTeam { get; private set; }
     public GameTeam RedTeam { get; private set; }
 
@@ -61,6 +65,7 @@ public class GameManager : ModSystem
     public bool pubsConfig = false; // this is used at the start of every game
     public bool scrimsConfig = false; // same as pubs, but no auto-team assignment, late joining, or auto-game starting
     public bool rngConfig = false; // same as pubs, but different classes
+    public bool betaConfig = false; // same as scrims (scrimsConfig is also true), plus levels and XP (see Content/Leveling)
 
     public bool isOvertime = false;
 
@@ -239,6 +244,14 @@ public class GameManager : ModSystem
         hasStartedEarly = false;
         endGameCalled = false;
         MatchTime = 0;
+
+        // A new match: everyone starts again at level 1 with no damage credit.
+        global::CTG2.Content.Leveling.DamageCredit.Clear();
+        for (int p = 0; p < Main.maxPlayers; p++)
+        {
+            if (Main.player[p] != null && Main.player[p].active)
+                Main.player[p].GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().ServerReset();
+        }
 
         if (scrimsConfig)
         {
@@ -1819,10 +1832,21 @@ public class GameManager : ModSystem
             classPacket.Write(otherClass);
             classPacket.Send(toClient: playerIndex);
         }
+
+        // ...and everyone's XP, so the joining player's level display and bonuses match.
+        for (int i = 0; i < Main.maxPlayers; i++)
+        {
+            Player other = Main.player[i];
+            if (other == null || !other.active) continue;
+
+            other.GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().Broadcast(playerIndex);
+            other.GetModPlayer<global::CTG2.Content.Leveling.PlayerOfferings>().Broadcast(playerIndex);
+        }
     }
 
     private string GetCurrentGamemode()
     {
+        if (betaConfig) return "beta";
         if (rngConfig) return "rng";
         if (scrimsConfig) return "scrims";
         if (pubsConfig) return "pubs";

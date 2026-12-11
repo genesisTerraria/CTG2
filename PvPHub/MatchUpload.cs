@@ -164,15 +164,15 @@ public static class MatchUpload
                 if (player.DamageTaken > 0)
                     stats["damage_taken"] = player.DamageTaken;
 
-                payloadPlayers[player.SteamId] = new global::PvPHub.Common.MainMenu.API.MatchHistory.MatchApi.MatchPlayerPayload(
-                    player.Name,
-                    player.Team,
-                    Reward: 10, // Amount of gems to reward
-                    player.Kills,
-                    player.Deaths,
-                    player.Winner,
-                    stats,
-                    new Dictionary<string, IDictionary<int, uint>>());
+                // payloadPlayers[player.SteamId] = new global::PvPHub.Common.MainMenu.API.MatchHistory.MatchApi.MatchPlayerPayload(
+                //     player.Name,
+                //     player.Team,
+                //     Reward: 10, // Amount of gems to reward
+                //     player.Kills,
+                //     player.Deaths,
+                //     player.Winner,
+                //     stats,
+                //     new Dictionary<string, IDictionary<int, uint>>());
             }
 
             var payload = new global::PvPHub.Common.MainMenu.API.MatchHistory.MatchApi.MatchPayload(
@@ -192,27 +192,27 @@ public static class MatchUpload
             if (!hasReplay)
                 logger.Warn($"[MatchUpload] Reese replay file not found (\"{replayFilePath ?? "null"}\"); uploading match without a replay.");
 
-            Task.Run(async () =>
-            {
-                try
-                {
-                    var result = hasReplay
-                        ? await global::PvPHub.Common.MainMenu.API.MatchHistory.MatchApi.PostOfficialMatchV2Async(payload, replayFilePath)
-                        : await global::PvPHub.Common.MainMenu.API.MatchHistory.MatchApi.PostOfficialMatchAsync(payload);
+            // Task.Run(async () =>
+            // {
+            //     try
+            //     {
+            //         var result = hasReplay
+            //             ? await global::PvPHub.Common.MainMenu.API.MatchHistory.MatchApi.PostOfficialMatchV2Async(payload, replayFilePath)
+            //             : await global::PvPHub.Common.MainMenu.API.MatchHistory.MatchApi.PostOfficialMatchAsync(payload);
 
-                    if (result.IsSuccess)
-                    {
-                        logger.Info($"[MatchUpload] Match uploaded to PvPHub. winner={winner} players={players.Count} replay={hasReplay}");
-                        return;
-                    }
+            //         if (result.IsSuccess)
+            //         {
+            //             logger.Info($"[MatchUpload] Match uploaded to PvPHub. winner={winner} players={players.Count} replay={hasReplay}");
+            //             return;
+            //         }
 
-                    logger.Warn($"[MatchUpload] PvPHub rejected the match upload: {result.ErrorMessage} ({result.RequestSummary})");
-                }
-                catch (Exception e)
-                {
-                    logger.Error("[MatchUpload] Match upload to PvPHub failed: " + e);
-                }
-            });
+            //         logger.Warn($"[MatchUpload] PvPHub rejected the match upload: {result.ErrorMessage} ({result.RequestSummary})");
+            //     }
+            //     catch (Exception e)
+            //     {
+            //         logger.Error("[MatchUpload] Match upload to PvPHub failed: " + e);
+            //     }
+            // });
         }
     }
 }

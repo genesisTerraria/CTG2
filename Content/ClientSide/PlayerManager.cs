@@ -137,6 +137,9 @@ public class PlayerManager : ModPlayer
         }
         victimManager.deaths++;
 
+        // Shares out the kill XP by damage dealt (server / single player only; does nothing when leveling is off).
+        global::CTG2.Content.Leveling.DamageCredit.OnVictimKilled(Player);
+
 
         if (damageSource.SourceOtherIndex == 2) // lava index from vanilla
             victimManager.lavaDeaths++;
@@ -348,6 +351,10 @@ public class PlayerManager : ModPlayer
             var attackerManager = attacker.GetModPlayer<PlayerManager>();
 
             attackerManager.damage += Math.Min(Player.statLife, info.Damage);
+
+            // Kill XP is shared by damage dealt: real damage is what was taken off the victim's life (not overkill).
+            int dealt = Math.Max(0, Math.Min(info.Damage, info.Damage + Player.statLife));
+            global::CTG2.Content.Leveling.DamageCredit.Record(Player, attackerIndex, dealt);
         }
 
         // Track damage taken by this player

@@ -9,6 +9,7 @@ using Terraria.GameContent;
 using Terraria.GameInput;
 using Terraria.ModLoader;
 using Terraria.UI;
+using CTG2.Content.Leveling;
 
 namespace CTG2.Content.ClientSide;
 
@@ -51,7 +52,8 @@ public class DamageBoardUI : UIState
         int rowHeight = 22;
         int headerHeight = 34;  // header + spacing below
         int maxRows = Math.Max(blue.Count, red.Count);
-        int panelWidth = Math.Min(850, Main.screenWidth - 80);
+        bool showLevels = LevelingRules.Enabled;
+        int panelWidth = Math.Min(showLevels ? 1150 : 850, Main.screenWidth - 80);
         int panelHeight = headerHeight + (maxRows * rowHeight) + 32;  // header + rows + padding
         panelHeight = Math.Min(panelHeight, Main.screenHeight - 40);  // clamp to screen
         int panelX = (Main.screenWidth - panelWidth) / 2;
@@ -95,6 +97,12 @@ public class DamageBoardUI : UIState
         DrawBorder(spriteBatch, pixel, leftHeader, new Color(50, 150, 255), 1);
         DrawBorder(spriteBatch, pixel, rightHeader, Color.Red, 1);
 
+        // Your own team also shows level, XP and mob kills (beta gamemode).
+        int localTeam = Main.LocalPlayer.team;
+        int blueExtraX = leftPanel.Right - 395, redExtraX = rightPanel.Right - 395;
+        if (showLevels && localTeam == 3) DrawExtraHeader(spriteBatch, blueExtraX, headerTop + 4);
+        if (showLevels && localTeam == 1) DrawExtraHeader(spriteBatch, redExtraX, headerTop + 4);
+
         Utils.DrawBorderString(spriteBatch, "Blue Team", new Vector2(leftNameX + 1, headerTop + 4), Color.White, 0.95f);
         Utils.DrawBorderString(spriteBatch, "Dealt", new Vector2(leftDamageX, headerTop + 4), Color.White, 0.95f);
         Utils.DrawBorderString(spriteBatch, "Taken", new Vector2(leftDamageTakenX, headerTop + 4), Color.White, 0.95f);
@@ -116,13 +124,34 @@ public class DamageBoardUI : UIState
             {
                 bool isLocalBlue = string.Equals(blue[i].Name, Main.LocalPlayer.name, StringComparison.OrdinalIgnoreCase);
                 DrawRow(spriteBatch, font, leftNameX, leftDamageX, leftDamageTakenX, leftKDX, rowY, i + 1, blue[i], new Color(50, 150, 255), isLocalBlue);
+                if (showLevels && localTeam == 3) DrawExtra(spriteBatch, blueExtraX, rowY, blue[i]);
             }
             if (i < red.Count)
             {
                 bool isLocalRed = string.Equals(red[i].Name, Main.LocalPlayer.name, StringComparison.OrdinalIgnoreCase);
                 DrawRow(spriteBatch, font, rightNameX, rightDamageX, rightDamageTakenX, rightKDX, rowY, i + 1, red[i], new Color(220, 50, 50), isLocalRed);
+                if (showLevels && localTeam == 1) DrawExtra(spriteBatch, redExtraX, rowY, red[i]);
             }
         }
+    }
+
+    private static void DrawExtraHeader(SpriteBatch spriteBatch, int x, int y)
+    {
+        Utils.DrawBorderString(spriteBatch, "Lv", new Vector2(x, y), Color.White, 0.95f);
+        Utils.DrawBorderString(spriteBatch, "XP", new Vector2(x + 50, y), Color.White, 0.95f);
+        Utils.DrawBorderString(spriteBatch, "Mobs", new Vector2(x + 150, y), Color.White, 0.95f);
+    }
+
+    /// <summary>Level, total XP and mob kills for a teammate, found by name.</summary>
+    private static void DrawExtra(SpriteBatch spriteBatch, int x, int y, DamageBoardData.DamageBoardEntry entry)
+    {
+        Player player = Main.player.FirstOrDefault(p => p.active && string.Equals(p.name, entry.Name, StringComparison.OrdinalIgnoreCase));
+        if (player == null) return;
+
+        PlayerLevel level = player.GetModPlayer<PlayerLevel>();
+        Utils.DrawBorderString(spriteBatch, $"{level.Level}", new Vector2(x, y), Color.White, 0.85f);
+        Utils.DrawBorderString(spriteBatch, $"{level.Xp}", new Vector2(x + 50, y), Color.White, 0.85f);
+        Utils.DrawBorderString(spriteBatch, $"{level.MobKills}", new Vector2(x + 150, y), Color.White, 0.85f);
     }
 
     private static void DrawRow(SpriteBatch spriteBatch, DynamicSpriteFont font, int nameX, int damageX, int damageTakenX, int kdX, int y, int rank, DamageBoardData.DamageBoardEntry entry, Color accent, bool isLocal)

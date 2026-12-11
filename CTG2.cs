@@ -181,7 +181,11 @@ namespace CTG2
         SyncClassBans = 134,    // Both teams' banned AbilityIDs
         RequestSyncTeams = 135,  // reassign all online players to their teams
         SyncFlightTime = 136,
-        SyncPlayerClass = 137   // server to clients, tells everyone which class a player picked
+        SyncPlayerClass = 137,  // server to clients, tells everyone which class a player picked
+        SyncPlayerXp = 138,     // server to clients: a player's total XP this match
+        SyncOfferings = 139,    // server to clients: how many offerings a player carries
+        MobTelegraph = 140,     // server to clients: a mob will appear here soon (position, seconds)
+        AltarProgress = 141     // server to one client: cash-in channel progress 0..100 (255 = not channeling)
     }
 
     public class CTG2 : Mod
@@ -492,16 +496,26 @@ namespace CTG2
                     managerForServer.pubsConfig = true;
                     managerForServer.scrimsConfig = false;
                     managerForServer.rngConfig = false;
+                    managerForServer.betaConfig = false;
                     break;
                 case "scrims":
                     managerForServer.pubsConfig = false;
                     managerForServer.scrimsConfig = true;
                     managerForServer.rngConfig = false;
+                    managerForServer.betaConfig = false;
                     break;
                 case "rng":
                     managerForServer.pubsConfig = true;
                     managerForServer.scrimsConfig = false;
                     managerForServer.rngConfig = true;
+                    managerForServer.betaConfig = false;
+                    break;
+                case "beta":
+                    // Scrims rules (no auto start, ban phase, best of 3) plus levels and XP.
+                    managerForServer.pubsConfig = false;
+                    managerForServer.scrimsConfig = true;
+                    managerForServer.rngConfig = false;
+                    managerForServer.betaConfig = true;
                     break;
                 default:
                     return false;
@@ -1830,6 +1844,47 @@ namespace CTG2
 
                     break;
                 }
+                case (byte)MessageType.SyncOfferings:
+                {
+                    int offeringsPlayer = reader.ReadByte();
+                    int offeringCount = reader.ReadByte();
+
+                    if (Main.netMode == NetmodeID.MultiplayerClient && offeringsPlayer < Main.maxPlayers)
+                        Main.player[offeringsPlayer].GetModPlayer<global::CTG2.Content.Leveling.PlayerOfferings>().Receive(offeringCount);
+
+                    break;
+                }
+                case (byte)MessageType.MobTelegraph:
+                {
+                    float telegraphX = reader.ReadSingle();
+                    float telegraphY = reader.ReadSingle();
+                    int telegraphSeconds = reader.ReadByte();
+
+                    if (Main.netMode == NetmodeID.MultiplayerClient)
+                        global::CTG2.Content.Leveling.MobTelegraphs.Add(new Vector2(telegraphX, telegraphY), telegraphSeconds * 60);
+
+                    break;
+                }
+                case (byte)MessageType.AltarProgress:
+                {
+                    int percent = reader.ReadByte();
+
+                    if (Main.netMode == NetmodeID.MultiplayerClient)
+                        global::CTG2.Content.Leveling.AltarSystem.LocalProgress = percent == 255 ? -1f : percent / 100f;
+
+                    break;
+                }
+                case (byte)MessageType.SyncPlayerXp:
+                {
+                    int xpPlayerIndex = reader.ReadByte();
+                    int syncedXp = reader.ReadInt32();
+                    int syncedMobKills = reader.ReadUInt16();
+
+                    if (Main.netMode == NetmodeID.MultiplayerClient && xpPlayerIndex >= 0 && xpPlayerIndex < Main.maxPlayers)
+                        Main.player[xpPlayerIndex].GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().ReceiveXp(syncedXp, syncedMobKills);
+
+                    break;
+                }
                 case (byte)MessageType.RequestAudio:
                 {
                     string filepath = reader.ReadString();
@@ -2192,8 +2247,9 @@ namespace CTG2
                         {
                             var gmLocal = ModContent.GetInstance<GameManager>();
                             gmLocal.pubsConfig = mode == "pubs";
-                            gmLocal.scrimsConfig = mode == "scrims";
+                            gmLocal.scrimsConfig = mode == "scrims" || mode == "beta";
                             gmLocal.rngConfig = mode == "rng";
+                            gmLocal.betaConfig = mode == "beta";
                         }
 
                         break;
@@ -2205,9 +2261,15 @@ namespace CTG2
                         gmClient.pubsConfig = false;
                         gmClient.scrimsConfig = false;
                         gmClient.rngConfig = false;
+                        gmClient.betaConfig = false;
 
                         if (mode == "pubs")
                             gmClient.pubsConfig = true;
+                        else if (mode == "beta")
+                        {
+                            gmClient.betaConfig = true;
+                            gmClient.scrimsConfig = true;
+                        }
                         else if (mode == "scrims")
                             gmClient.scrimsConfig = true;
                         else if (mode == "rng")

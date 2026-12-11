@@ -223,6 +223,8 @@ NPCs: {
 	TikiTotem.DisplayName: Tiki Totem
 	PaladinShield.DisplayName: Paladin Shield
 	SlimerClone.DisplayName: Slimer Clone
+	RammerMob.DisplayName: Rammer Mob
+	ShooterMob.DisplayName: Shooter Mob
 }
 
 Projectiles: {
