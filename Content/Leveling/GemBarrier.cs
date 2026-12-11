@@ -77,6 +77,10 @@ public class GemBarrier : ModNPC
     // After a hit it ignores further hits for a short while, so a burst of hits (or a fast weapon) can't strip it at once.
     uint m_ImmuneUntil;
 
+    // The same projectile hitting again (a spinning flail, a piercing shot) waits twice as long as a different one.
+    int m_LastProjectile = -1;
+    uint m_LastProjectileHit;
+
     bool CanHurt(Player player) =>
         player != null && player.active && player.team != 0 && player.team != Team && Main.GameUpdateCount >= m_ImmuneUntil;
 
@@ -87,7 +91,18 @@ public class GemBarrier : ModNPC
         // Projectiles of mobs (owner 255) and of the barrier's own team can't hurt it.
         if (projectile.owner < 0 || projectile.owner >= Main.maxPlayers) return false;
 
-        return CanHurt(Main.player[projectile.owner]);
+        bool sameProjectileTooSoon = projectile.identity == m_LastProjectile
+            && Main.GameUpdateCount < m_LastProjectileHit + 2 * LevelingRules.BarrierImmuneTicks;
+
+        return CanHurt(Main.player[projectile.owner]) && !sameProjectileTooSoon;
+    }
+
+    /// <summary>Bombs hit the barrier for 60% of their damage (a 100-damage bomb does 60).</summary>
+    public override void ModifyHitByProjectile(Projectile projectile, ref NPC.HitModifiers modifiers)
+    {
+        if (projectile.type == ProjectileID.StickyBomb || projectile.type == ProjectileID.Bomb
+            || projectile.type == ProjectileID.BouncyBomb || projectile.type == ProjectileID.ScarabBomb)
+            modifiers.FinalDamage *= 0.6f;
     }
 
     // ---- Counting the damage players deal (only where the hit is authoritative) ----
@@ -96,6 +111,9 @@ public class GemBarrier : ModNPC
 
     public override void OnHitByProjectile(Projectile projectile, NPC.HitInfo hit, int damageDone)
     {
+        m_LastProjectile = projectile.identity;
+        m_LastProjectileHit = Main.GameUpdateCount;
+
         if (projectile.owner >= 0 && projectile.owner < Main.maxPlayers) Record(projectile.owner, damageDone);
     }
 
@@ -311,10 +329,14 @@ public class BarrierSystem : ModSystem
 
     static void Clear()
     {
-        foreach (Entry entry in s_Entries)
+        // Every barrier, tracked or not, removed on every machine (a barrier left on a client would block that gem for good).
+        for (int i = 0; i < Main.maxNPCs; i++)
         {
-            if (entry.NpcIndex >= 0 && Main.npc[entry.NpcIndex].active && Main.npc[entry.NpcIndex].type == ModContent.NPCType<GemBarrier>())
-                Main.npc[entry.NpcIndex].active = false;
+            NPC npc = Main.npc[i];
+            if (!npc.active || npc.type != ModContent.NPCType<GemBarrier>()) continue;
+
+            npc.active = false;
+            if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.SyncNPC, -1, -1, null, i);
         }
 
         s_Entries.Clear();

@@ -38,6 +38,32 @@ public class BetaMobGlobal : GlobalNPC
 
     public static bool Is(NPC npc) => npc.active && npc.TryGetGlobalNPC(out BetaMobGlobal global) && global.IsBeta;
 
+    /// <summary>
+    /// Removes every beta mob, and the things they and their spawn markers leave behind (feathers, Spirit Flames), on every machine. Used
+    /// whenever a match ends or starts.
+    /// </summary>
+    public static void RemoveAll()
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient) return;
+
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            NPC npc = Main.npc[i];
+            if (!Is(npc)) continue;
+
+            npc.active = false;
+            if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.SyncNPC, -1, -1, null, i);
+        }
+
+        foreach (Projectile projectile in Main.projectile)
+        {
+            if (!projectile.active) continue;
+
+            if (projectile.TryGetGlobalProjectile(out BetaMobProjectiles mobShot) && mobShot.FromBetaMob) projectile.Kill();
+            else if (projectile.TryGetGlobalProjectile(out SpawnIndicator marker) && marker.IsMarker(projectile)) projectile.Kill();
+        }
+    }
+
     /// <summary>Marks an NPC as a beta mob and applies the stat overrides (server).</summary>
     public static void Mark(NPC npc)
     {
@@ -53,6 +79,9 @@ public class BetaMobGlobal : GlobalNPC
         if (npc.life > npc.lifeMax) npc.life = npc.lifeMax;
         npc.damage = npc.type == BetaMobStats.RammerType ? BetaMobStats.RammerDamage : BetaMobStats.Damage;
         npc.value = 0f;
+
+        // Immune to every buff and debuff (poison, fire, slow and the rest).
+        for (int i = 0; i < npc.buffImmune.Length; i++) npc.buffImmune[i] = true;
     }
 
     /// <summary>The Swarmer's extra speed: after the vanilla AI it also moves a further fraction of its velocity, stopping at tiles.</summary>
@@ -193,6 +222,8 @@ public class SpawnIndicator : GlobalProjectile
     Microsoft.Xna.Framework.Vector2? m_Anchor;
 
     bool IsIndicator(Projectile projectile) => projectile.ai[2] == Marker;
+
+    public bool IsMarker(Projectile projectile) => IsIndicator(projectile);
 
     /// <summary>Spawns the indicator (server or single player).</summary>
     public static void Spawn(Microsoft.Xna.Framework.Vector2 position)

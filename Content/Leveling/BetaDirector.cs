@@ -178,11 +178,8 @@ public class BetaDirector : ModSystem
 
     void Reset()
     {
-        foreach (Slot slot in m_Slots)
-        {
-            if (slot.NpcIndex >= 0 && BetaMobGlobal.Is(Main.npc[slot.NpcIndex]) && Main.npc[slot.NpcIndex].type == slot.NpcType)
-                Main.npc[slot.NpcIndex].active = false;
-        }
+        // Every mob (not only the ones tracked here), every spawn marker and every mob shot, on every machine.
+        BetaMobGlobal.RemoveAll();
 
         m_Slots.Clear();
         m_Clock = 0;
