@@ -181,7 +181,10 @@ namespace CTG2
         SyncClassBans = 134,    // Both teams' banned AbilityIDs
         RequestSyncTeams = 135,  // reassign all online players to their teams
         SyncFlightTime = 136,
-        SyncPlayerClass = 137   // server to clients, tells everyone which class a player picked
+        SyncPlayerClass = 137,  // server to clients, tells everyone which class a player picked
+        SyncPaladinShield = 143, // client to server to the other clients: a Paladin's shield state (raised, aim, health)
+        GrantAvalon = 144,      // client to server to one client: a Paladin's Avalon bolt reached this teammate (byte target)
+        SyncTestMode = 145      // server to all clients: whether /testmode is on
     }
 
     public class CTG2 : Mod
@@ -1827,6 +1830,60 @@ namespace CTG2
 
                     if (Main.netMode == NetmodeID.MultiplayerClient)
                         SetPlayerClass(classPlayerIndex, syncedClassName, broadcast: false);
+
+                    break;
+                }
+                case (byte)MessageType.SyncTestMode:
+                {
+                    if (Main.netMode == NetmodeID.MultiplayerClient)
+                        global::CTG2.Content.Commands.TestMode.Receive(reader);
+
+                    break;
+                }
+                case (byte)MessageType.GrantAvalon:
+                {
+                    int avalonTarget = reader.ReadByte();
+                    if (avalonTarget >= Main.maxPlayers) break;
+
+                    if (Main.netMode == NetmodeID.Server)
+                    {
+                        // Only a Paladin on the target's own team can grant it (the sender is whoAmI, never a client-supplied index).
+                        Player caster = Main.player[whoAmI];
+                        Player buffed = Main.player[avalonTarget];
+                        if (!buffed.active || buffed.dead || caster.team == 0 || caster.team != buffed.team || avalonTarget == whoAmI) break;
+
+                        ModPacket grant = mod.GetPacket();
+                        grant.Write((byte)MessageType.GrantAvalon);
+                        grant.Write((byte)avalonTarget);
+                        grant.Send(avalonTarget);
+                    }
+                    else
+                    {
+                        Main.LocalPlayer.AddBuff(ModContent.BuffType<global::CTG2.Content.Buffs.WardOfAvalon>(), PaladinAbilityPlayer.AvalonBuffTicks);
+                    }
+
+                    break;
+                }
+                case (byte)MessageType.SyncPaladinShield:
+                {
+                    // The sender is authoritative for its own shield; never trust a client-supplied index.
+                    int shieldOwner = Main.netMode == NetmodeID.Server ? whoAmI : reader.ReadByte();
+                    if (Main.netMode == NetmodeID.Server) reader.ReadByte();
+
+                    var shieldState = Main.player[shieldOwner].GetModPlayer<global::CTG2.Content.Items.PaladinShieldPlayer>();
+                    shieldState.Receive(reader);
+
+                    if (Main.netMode == NetmodeID.Server)
+                    {
+                        ModPacket relay = mod.GetPacket();
+                        relay.Write((byte)MessageType.SyncPaladinShield);
+                        relay.Write((byte)shieldOwner);
+                        relay.Write(shieldState.Up);
+                        relay.Write(shieldState.Bashing);
+                        relay.Write((byte)Math.Clamp((int)Math.Round((shieldState.AimAngle / MathHelper.TwoPi + 0.5f) * 255f), 0, 255));
+                        relay.Write((byte)Math.Clamp((int)Math.Round(shieldState.Health), 0, 255));
+                        relay.Send(-1, shieldOwner);
+                    }
 
                     break;
                 }

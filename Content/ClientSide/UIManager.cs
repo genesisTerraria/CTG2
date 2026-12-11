@@ -603,6 +603,58 @@ public class UIManager : ModSystem
             centerX += 48;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
         }
+        else if (selectedClass == 5)
+        {
+            int cooldown2 = abilities.cooldown2;
+
+            Texture2D Ability1Icon = ModContent.Request<Texture2D>("CTG2/Content/Classes/PaladinAbilityIcons/PaladinAbility1").Value;
+            Texture2D Ability2Icon = ModContent.Request<Texture2D>("CTG2/Content/Classes/PaladinAbilityIcons/PaladinAbility2").Value;
+            float glowPulse = 0.5f + 0.5f * (float)Math.Sin(Main.GlobalTimeWrappedHourly * 3f);
+
+            iconSize = 32;
+            centerX = Main.screenWidth / 2 - 48;
+            centerY = Main.screenHeight - 40;
+            destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
+
+            if (cooldown <= 0)
+            {
+                Main.spriteBatch.Draw(Ability1Icon, destRect, Color.White);
+                // Ready: a soft golden pulse over the icon.
+                Main.spriteBatch.Draw(Ability1Icon, destRect, new Color(255, 225, 130, 0) * (0.12f + 0.22f * glowPulse));
+            }
+            else
+            {
+                Main.spriteBatch.Draw(Ability1Icon, destRect, Color.Gray * 0.6f);
+
+                DynamicSpriteFont font = FontAssets.MouseText.Value;
+                string cdText = $"{(int)Math.Ceiling(cooldown / 60f)}";
+                Vector2 textSize = font.MeasureString(cdText);
+                Vector2 textPos = new Vector2(centerX - textSize.X / 2f, centerY - textSize.Y / 2f);
+                Utils.DrawBorderString(Main.spriteBatch, cdText, textPos, Color.White);
+            }
+
+            centerX += 48;
+            destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
+
+            if (cooldown2 <= 0)
+            {
+                Main.spriteBatch.Draw(Ability2Icon, destRect, Color.White);
+                Main.spriteBatch.Draw(Ability2Icon, destRect, new Color(255, 225, 130, 0) * (0.12f + 0.22f * glowPulse));
+            }
+            else
+            {
+                Main.spriteBatch.Draw(Ability2Icon, destRect, Color.Gray * 0.6f);
+
+                DynamicSpriteFont font = FontAssets.MouseText.Value;
+                string cdText = $"{(int)Math.Ceiling(cooldown2 / 60f)}";
+                Vector2 textSize = font.MeasureString(cdText);
+                Vector2 textPos = new Vector2(centerX - textSize.X / 2f, centerY - textSize.Y / 2f);
+                Utils.DrawBorderString(Main.spriteBatch, cdText, textPos, Color.White);
+            }
+
+            centerX += 48;
+            destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
+        }
         else if (selectedClass == 6)
         {
             Texture2D icon = ModContent.Request<Texture2D>("CTG2/Content/Classes/FishermanAbilityIcons/FishermanAbilityIcon1").Value;
