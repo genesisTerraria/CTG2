@@ -144,7 +144,7 @@ public class JetpackFuelBarSystem : ModSystem
         return true;
     }
 
-    private struct BarsSettings
+    internal struct BarsSettings
     {
         public float scale;
         public int offset;
@@ -154,7 +154,40 @@ public class JetpackFuelBarSystem : ModSystem
         public bool autoHide;
     }
 
-    private static BarsSettings GetBarsSettings()
+    /// <summary>
+    /// Top-left of the bar slot <paramref name="slot"/> under the local player (slot 0 is the first free one below
+    /// PlayerBars' own bars), plus the scale to draw it at.
+    /// </summary>
+    internal static Vector2 BarTopLeft(Player player, int slot, out float scale)
+    {
+        Texture2D front = TextureAssets.Hb1.Value;
+        var settings = GetBarsSettings();
+        scale = settings.scale;
+
+        Vector2 screenPos = player.Center.ToScreenPosition();
+        float x = screenPos.X - front.Width / 2f * scale;
+        float y = screenPos.Y + settings.offset * Main.GameZoomTarget;
+
+        if (settings.playerBars)
+        {
+            float healthPercent = player.statLifeMax2 > 0 ? player.statLife / (float)player.statLifeMax2 : 0f;
+            float manaPercent = player.statManaMax2 > 0 ? player.statMana / (float)player.statManaMax2 : 0f;
+
+            bool healthDraws = settings.showHealth && player.statLife > 0 && (!settings.autoHide || healthPercent < 1f);
+            bool manaDraws = settings.showMana && player.statLife > 0 && (!settings.autoHide || manaPercent < 1f);
+
+            int reserved = 0;
+            if (healthDraws) reserved = 1;
+            if (manaDraws) reserved = 2;
+
+            y += reserved * (front.Height * scale + 1f);
+        }
+
+        y += slot * (front.Height * scale + 1f);
+        return new Vector2(x, y);
+    }
+
+    internal static BarsSettings GetBarsSettings()
     {
         BarsSettings result = new BarsSettings
         {

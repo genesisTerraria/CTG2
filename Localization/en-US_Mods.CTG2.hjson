@@ -1,6 +1,27 @@
 # This file will automatically update with entries for new content after a build and reload.
 
 Items: {
+	Verdict: {
+		DisplayName: Verdict
+		Tooltip:
+			'''
+			Left click to thrust, hold up to 0.5s to charge for 20 to 29 damage
+			Every 3 spear hits on players unlocks one overhead judgment: right click for a heavy hammer swing that deals 38 damage
+			The spear and hammer have separate cooldowns, so you can chain them
+			'''
+	}
+
+	SavingGrace: {
+		DisplayName: Saving Grace
+		Tooltip:
+			'''
+			Hold left or right click to raise a holy ward toward the cursor
+			Takes 3/4 of blocked hits from the front, you take the rest, and you cannot be knocked back
+			Recharges 8 shield health per second; breaks at 0 and cannot be raised below 16
+			Slows your walk while raised, but never stops you
+			'''
+	}
+
 	idk: {
 		DisplayName: idk
 		Tooltip:
@@ -215,6 +236,11 @@ Items: {
 		DisplayName: Half Damage Sticky Grenade
 		Tooltip: ""
 	}
+
+	PaladinShield: {
+		DisplayName: Paladin Shield
+		Tooltip: ""
+	}
 }
 
 NPCs: {
@@ -247,6 +273,10 @@ Projectiles: {
 	TeslaBeamProjectile.DisplayName: Tesla Beam Projectile
 	HalfDamageStickyGrenadeProjectile.DisplayName: Half Damage Sticky Grenade Projectile
 	ConcussiveGrenadeProjectile.DisplayName: Concussive Grenade Projectile
+	VerdictHammer.DisplayName: Verdict Hammer
+	VerdictSpear.DisplayName: Verdict Spear
+	AvalonBolt.DisplayName: Avalon Bolt
+	PaladinBashHit.DisplayName: Paladin Bash Hit
 }
 
 Tiles: {
@@ -255,6 +285,11 @@ Tiles: {
 }
 
 Buffs: {
+	WardOfAvalon: {
+		DisplayName: Avalon
+		Description: A golden scabbard guards you. The next hit breaks it and returns half of that hit over 5 seconds
+	}
+
 	Retaliation: {
 		Description: A feeling of strength surges through you!
 		DisplayName: Retaliation

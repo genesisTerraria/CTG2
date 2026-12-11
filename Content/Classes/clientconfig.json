@@ -90,12 +90,12 @@
       "description": "The sole survivor of their guild, this little fellow is a master at archery, able to quickly manuever around their opponents.",
       "inventory": "paladin",
       "icon": 1206,
-      "ability-cooldown": 10,
-      "ability-2-cooldown": -1,
+      "ability-cooldown": 15,
+      "ability-2-cooldown": 12,
       "ability-3-cooldown": -1,
       "health-from-kills": 0,
       "respawn-time": 9,
-      "buffs": [25, 33, 107, 146, 158, 357],
+      "buffs": [107, 146, 357],
       "ability-id": 5,
       "upgrades": [
 

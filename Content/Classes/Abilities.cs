@@ -755,24 +755,8 @@ namespace CTG2.Content
         {
             var mod = ModContent.GetInstance<CTG2>();
 
-            Player.AddBuff(32, 150); // Slow
-            Player.AddBuff(46, 150); // Chilled
-            Player.AddBuff(ModContent.BuffType<Immortality>(), 150); // Immortality
-
-            playedSound = false;
-            class5EndTimer = 150;
-            class5PendingBuffs = true;
-
-            SoundEngine.PlaySound(SoundID.DD2_MonkStaffGroundImpact.WithVolumeScale(Main.soundVolume * 2f), Player.Center);
-
-            for (int i = 3; i < Player.armor.Length - 3; i++)
-            {
-                if (Player.armor[i].type == ItemID.None)
-                {
-                    Player.armor[i].SetDefaults(ItemID.CobaltShield);
-                    break;
-                }
-            }
+            // Shield bash: an omni-directional dash toward the cursor (see PaladinAbilityPlayer).
+            Player.GetModPlayer<PaladinAbilityPlayer>().StartDash();
         }
 
 
@@ -1462,6 +1446,10 @@ namespace CTG2.Content
             var playerManager = Player.GetModPlayer<PlayerManager>();
             int selectedClass = playerManager.currentClass.AbilityID;
             bool ability1Pressed = CTG2.Ability1Keybind.JustPressed;
+
+            // Paladin: pressing the ability key again during the shield bash stops the dash and all its momentum.
+            if (ability1Pressed && selectedClass == 5)
+                Player.GetModPlayer<PaladinAbilityPlayer>().StopDash();
             bool ability1Consumed = false;
 
             bool endedEarly = Player.dead || Player.ghost;
@@ -1627,7 +1615,7 @@ namespace CTG2.Content
                         break;
 
                     case 5:
-                        SetCooldown(38);
+                        SetCooldown(15);
                         PaladinOnUse();
 
                         break;
@@ -1745,6 +1733,10 @@ namespace CTG2.Content
                     case 4:
                         SetCooldown2(6);
                         GladiatorOnUse2();
+                        break;
+                    case 5:
+                        SetCooldown2(12);
+                        Player.GetModPlayer<PaladinAbilityPlayer>().CastAvalon();
                         break;
                     case 10:
                         SetCooldown2(12);
