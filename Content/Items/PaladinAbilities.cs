@@ -28,8 +28,8 @@ namespace CTG2.Content.Items
         public const int RegenSeconds = 5;
 
         public const float AvalonSpeed = 14f;
-        public const float AvalonMaxTravel = 32f * 16f;      // 32 blocks, straight through anything
-        public const float AvalonHomingRange = 10f * 16f;    // 10 blocks
+        public const float AvalonMaxTravel = 38f * 16f;      // 38 blocks, straight through anything
+        public const float AvalonHomingRange = 16f * 16f;    // 16 blocks
         public const int AvalonBuffTicks = 3 * 60;
 
         private int m_DashTicksLeft;
@@ -239,6 +239,9 @@ namespace CTG2.Content.Items
 
             m_RegenPool += amount;
             m_RegenPerTick = m_RegenPool / (RegenSeconds * 60f);
+
+            // The buff shows the payout (gold motes) and lasts as long as it does.
+            Player.AddBuff(ModContent.BuffType<Wellspring>(), RegenSeconds * 60);
         }
 
         public override void PostUpdate()
@@ -261,8 +264,8 @@ namespace CTG2.Content.Items
             m_RegenAccumulated += step;
             m_RegenTimer++;
 
-            // Heal in small batches so the green numbers are readable.
-            if (m_RegenTimer >= 30 || m_RegenPool <= 0f)
+            // Heal in small batches (a few times a second, without floating numbers) to keep the network traffic low.
+            if (m_RegenTimer >= 10 || m_RegenPool <= 0f)
             {
                 m_RegenTimer = 0;
                 int heal = (int)m_RegenAccumulated;
@@ -270,7 +273,6 @@ namespace CTG2.Content.Items
                 {
                     m_RegenAccumulated -= heal;
                     Player.statLife = Math.Min(Player.statLifeMax2, Player.statLife + heal);
-                    Player.HealEffect(heal, true);
                     if (Main.netMode == NetmodeID.MultiplayerClient)
                         NetMessage.SendData(MessageID.PlayerLifeMana, -1, -1, null, Player.whoAmI);
                 }
@@ -288,6 +290,7 @@ namespace CTG2.Content.Items
             m_DashTicksLeft = 0;
             m_RegenPool = 0f;
             m_RegenAccumulated = 0f;
+            Player.ClearBuff(ModContent.BuffType<Wellspring>());
         }
 
         // ---- Avalon ----------------------------------------------------------------------------------------------------------
@@ -389,8 +392,8 @@ namespace CTG2.Content.Items
     }
 
     /// <summary>
-    /// A golden bolt that flies straight through anything toward the cursor (20 blocks at most), then homes in on the nearest teammate
-    /// within 10 blocks and gives them the Avalon buff. It cannot hit enemies or yourself, and no block or enemy stops it.
+    /// A golden bolt that flies straight through anything toward the cursor (38 blocks at most), then homes in on the nearest teammate
+    /// within 16 blocks and gives them the Avalon buff. It cannot hit enemies or yourself, and no block or enemy stops it.
     /// </summary>
     public class AvalonBolt : ModProjectile
     {
@@ -522,7 +525,7 @@ namespace CTG2.Content.Items
         private static bool IsTestTarget(NPC npc)
             => npc.active && !npc.friendly && !npc.townNPC && npc.lifeMax > 5 && !npc.dontTakeDamage && npc.ModNPC?.GetType().Name != "GemBarrier";
 
-        /// <summary>The closest test-mode mob within 10 blocks of the bolt, or -1 (testing only).</summary>
+        /// <summary>The closest test-mode mob within 16 blocks of the bolt, or -1 (testing only).</summary>
         private int NearestMob()
         {
             int best = -1;
@@ -543,7 +546,7 @@ namespace CTG2.Content.Items
             return best;
         }
 
-        /// <summary>The closest living teammate (never the caster) within 10 blocks of the bolt, or -1.</summary>
+        /// <summary>The closest living teammate (never the caster) within 16 blocks of the bolt, or -1.</summary>
         private int NearestTeammate(Player owner)
         {
             int best = -1;
@@ -596,19 +599,19 @@ namespace CTG2.Content.Items
             Player player = drawInfo.drawPlayer;
 
             float bob = (float)Math.Sin(Main.GlobalTimeWrappedHourly * 3f + player.whoAmI) * 3f;
-            Vector2 center = player.Top + new Vector2(0f, -17f + bob * 0.6f + player.gfxOffY) - Main.screenPosition;
+            Vector2 center = player.Top + new Vector2(0f, -20f + bob * 0.6f + player.gfxOffY) - Main.screenPosition;
             float pulse = 0.5f + 0.5f * (float)Math.Sin(Main.GlobalTimeWrappedHourly * 5f);
 
             // Soft glow behind it.
             Texture2D glowTexture = TextureAssets.Extra[98].Value;
-            drawInfo.DrawDataCache.Add(new DrawData(glowTexture, center, null, new Color(255, 215, 90, 0) * (0.5f + 0.25f * pulse), 0f, glowTexture.Size() / 2f, 0.3f, SpriteEffects.None));
+            drawInfo.DrawDataCache.Add(new DrawData(glowTexture, center, null, new Color(255, 215, 90, 0) * (0.5f + 0.25f * pulse), 0f, glowTexture.Size() / 2f, 0.38f, SpriteEffects.None));
 
             // The Flying Knife minion's sprite recolored gold (Content/Items/AvalonKnife.png), hanging upright over the head with a
             // slow sway, a bright golden aura copy over it and a white sheen.
             Texture2D knife = ModContent.Request<Texture2D>("CTG2/Content/Items/AvalonKnife").Value;
             Vector2 origin = knife.Size() / 2f;
             float rotation = (float)Math.Sin(Main.GlobalTimeWrappedHourly * 2f + player.whoAmI) * 0.12f;
-            const float scale = 0.55f;   // much smaller than the player (about 19 pixels tall)
+            const float scale = 0.7f;   // still much smaller than the player (about 24 pixels tall)
 
             drawInfo.DrawDataCache.Add(new DrawData(knife, center, null, Color.White, rotation, origin, scale, SpriteEffects.None));
             drawInfo.DrawDataCache.Add(new DrawData(knife, center, null, new Color(255, 225, 120, 0) * (0.45f + 0.25f * pulse), rotation, origin, scale * 1.08f, SpriteEffects.None));

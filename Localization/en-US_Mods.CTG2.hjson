@@ -6,7 +6,7 @@ Items: {
 		Tooltip:
 			'''
 			Left click to thrust, hold up to 0.5s to charge for 20 to 29 damage
-			Every 3 spear hits on players unlocks one overhead judgment: right click for a heavy hammer swing that deals 35 damage and restores 20 shield health when it hits a player
+			Every 3 spear hits on players unlocks one overhead judgment: right click for a heavy hammer swing that deals 35 damage and restores 15 shield health when it hits a player
 			The spear and hammer have separate cooldowns, so you can chain them
 			'''
 	}
@@ -282,6 +282,11 @@ Tiles: {
 }
 
 Buffs: {
+	Wellspring: {
+		DisplayName: Holy Mending
+		Description: Health is flowing back to you
+	}
+
 	WardOfAvalon: {
 		DisplayName: Avalon
 		Description: A golden scabbard guards you. The next hit breaks it and returns half of that hit over 5 seconds

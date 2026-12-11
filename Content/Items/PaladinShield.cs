@@ -76,7 +76,7 @@ namespace CTG2.Content.Items
     /// </summary>
     public class PaladinShieldPlayer : ModPlayer
     {
-        public const float MaxHealth = 80f;
+        public const float MaxHealth = 45f;
         public const float MinToRaise = 16f;
         public const float RegenPerSecond = 8f;
         public const float ShieldShare = 2f / 3f;    // the shield takes this much of a blocked hit, the player the rest
