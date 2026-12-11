@@ -19,7 +19,8 @@ public static class LevelingRules
     public const float MaxHealthBonus = 1f;
     public const float MaxRegenBonus = 1f;
     public const float MaxMiningSpeedBonus = 1f;
-    public const float MaxAttackSpeedBonus = 0.25f;
+    /// <summary>Ability cooldowns shrink by up to this fraction at level 20.</summary>
+    public const float MaxCooldownReduction = 0.25f;
     /// <summary>Damage reduction at the maximum level, as a fraction of damage taken (0.25 = 25% less).</summary>
     public const float MaxDamageReduction = 0.25f;
     /// <summary>Pickaxe speed at level 1, as a fraction of the normal speed.</summary>
@@ -31,7 +32,8 @@ public static class LevelingRules
     public const int MidOfferingXp = 750;
     /// <summary>Seconds a player stands still at an altar to cash in one offering.</summary>
     public const int CashInTicks = 105;
-    public const int MobRespawnTicks = 60 * 60;
+    public const int CourtyardRespawnTicks = 30 * 60;
+    public const int MidRespawnTicks = 45 * 60;
     public const int MobTelegraphTicks = 5 * 60;
     public const int CourtyardFirstSpawnTicks = 45 * 60;
     public const int MidFirstSpawnTicks = 120 * 60;

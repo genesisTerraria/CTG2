@@ -447,19 +447,23 @@ namespace CTG2.Content
         }
 
 
+        /// <summary>Ability cooldowns shrink with level (beta gamemode, up to 25%); unchanged outside it.</summary>
+        private int ScaleCooldown(float ticks) =>
+            (int)Math.Round(ticks * Player.GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().CooldownMultiplier);
+
         private void SetCooldown(float seconds)
         {
-            cooldown = (int) (seconds * 60f);
+            cooldown = ScaleCooldown(seconds * 60f);
         }
 
         private void SetCooldown2(int seconds)
         {
-            cooldown2 = seconds * 60;
+            cooldown2 = ScaleCooldown(seconds * 60f);
         }
 
         private void SetCooldown3(int seconds)
         {
-            cooldown3 = seconds * 60;
+            cooldown3 = ScaleCooldown(seconds * 60f);
         }
         
         private void ArcherOnUse()

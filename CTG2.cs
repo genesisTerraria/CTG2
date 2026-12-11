@@ -184,7 +184,6 @@ namespace CTG2
         SyncPlayerClass = 137,  // server to clients, tells everyone which class a player picked
         SyncPlayerXp = 138,     // server to clients: a player's total XP this match
         SyncOfferings = 139,    // server to clients: how many offerings a player carries
-        MobTelegraph = 140,     // server to clients: a mob will appear here soon (position, seconds)
         AltarProgress = 141     // server to one client: cash-in channel progress 0..100 (255 = not channeling)
     }
 
@@ -1854,23 +1853,12 @@ namespace CTG2
 
                     break;
                 }
-                case (byte)MessageType.MobTelegraph:
-                {
-                    float telegraphX = reader.ReadSingle();
-                    float telegraphY = reader.ReadSingle();
-                    int telegraphSeconds = reader.ReadByte();
-
-                    if (Main.netMode == NetmodeID.MultiplayerClient)
-                        global::CTG2.Content.Leveling.MobTelegraphs.Add(new Vector2(telegraphX, telegraphY), telegraphSeconds * 60);
-
-                    break;
-                }
                 case (byte)MessageType.AltarProgress:
                 {
                     int percent = reader.ReadByte();
 
                     if (Main.netMode == NetmodeID.MultiplayerClient)
-                        global::CTG2.Content.Leveling.AltarSystem.LocalProgress = percent == 255 ? -1f : percent / 100f;
+                        global::CTG2.Content.Leveling.AltarSystem.ReceiveProgress(percent);
 
                     break;
                 }

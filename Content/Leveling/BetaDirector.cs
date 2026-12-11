@@ -4,7 +4,6 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
-using CTG2.Content.Leveling.Mobs;
 using CTG2.Content.ServerSide;
 
 namespace CTG2.Content.Leveling;
@@ -19,6 +18,8 @@ public class BetaDirector : ModSystem
     {
         public Rectangle Zone;        // pixels
         public int NpcType;
+        public int RespawnTicks;      // after a death, how long until the next one
+        public bool RandomType;       // each spawn picks the Ice Elemental or the Swarmer at random
         public int NpcIndex = -1;
         public int SpawnAt;           // tick (of the match clock) when the next one appears
         public bool Announced;
@@ -62,18 +63,19 @@ public class BetaDirector : ModSystem
         MapZones zones = BetaZones.For(mapName);
         if (zones == null) return;
 
-        AddPair(zones.CourtyardBlue, LevelingRules.CourtyardFirstSpawnTicks);
-        AddPair(zones.CourtyardRed, LevelingRules.CourtyardFirstSpawnTicks);
-        AddPair(zones.MidBlue, LevelingRules.MidFirstSpawnTicks);
-        AddPair(zones.MidRed, LevelingRules.MidFirstSpawnTicks);
+        // One mob per courtyard and one per side of mid, either type at random each time.
+        AddRandom(zones.CourtyardBlue, LevelingRules.CourtyardFirstSpawnTicks, LevelingRules.CourtyardRespawnTicks);
+        AddRandom(zones.CourtyardRed, LevelingRules.CourtyardFirstSpawnTicks, LevelingRules.CourtyardRespawnTicks);
+        AddRandom(zones.MidBlue, LevelingRules.MidFirstSpawnTicks, LevelingRules.MidRespawnTicks);
+        AddRandom(zones.MidRed, LevelingRules.MidFirstSpawnTicks, LevelingRules.MidRespawnTicks);
     }
 
-    void AddPair(ZoneRect zone, int firstSpawn)
+    /// <summary>One mob in the zone, either type at random each time.</summary>
+    void AddRandom(ZoneRect zone, int firstSpawn, int respawn)
     {
         if (zone == null || !zone.IsValid) return;
 
-        m_Slots.Add(new Slot { Zone = zone.Pixels, NpcType = ModContent.NPCType<ShooterMob>(), SpawnAt = firstSpawn });
-        m_Slots.Add(new Slot { Zone = zone.Pixels, NpcType = ModContent.NPCType<RammerMob>(), SpawnAt = firstSpawn });
+        m_Slots.Add(new Slot { Zone = zone.Pixels, NpcType = BetaMobStats.ShooterType, RandomType = true, SpawnAt = firstSpawn, RespawnTicks = respawn });
     }
 
     void Tick(Slot slot)
@@ -81,11 +83,11 @@ public class BetaDirector : ModSystem
         if (slot.NpcIndex >= 0)
         {
             NPC npc = Main.npc[slot.NpcIndex];
-            if (npc.active && npc.type == slot.NpcType) return;
+            if (BetaMobGlobal.Is(npc) && npc.type == slot.NpcType) return;
 
             // It died: the next one arrives a minute later.
             slot.NpcIndex = -1;
-            slot.SpawnAt = m_Clock + LevelingRules.MobRespawnTicks;
+            slot.SpawnAt = m_Clock + slot.RespawnTicks;
             slot.Announced = false;
             return;
         }
@@ -103,7 +105,7 @@ public class BetaDirector : ModSystem
 
             slot.SpawnPoint = point.Value;
             slot.Announced = true;
-            Announce(slot.SpawnPoint, Math.Max(1, untilSpawn / 60));
+            Announce(slot.SpawnPoint);
         }
 
         if (untilSpawn <= 0) Spawn(slot);
@@ -121,6 +123,7 @@ public class BetaDirector : ModSystem
         }
 
         Vector2 point = chosen.Value;
+        if (slot.RandomType) slot.NpcType = Main.rand.NextBool() ? BetaMobStats.ShooterType : BetaMobStats.RammerType;
         int index = NPC.NewNPC(new Terraria.DataStructures.EntitySource_WorldEvent(), (int)point.X, (int)point.Y, slot.NpcType);
         if (index < 0 || index >= Main.maxNPCs)
         {
@@ -128,9 +131,8 @@ public class BetaDirector : ModSystem
             return;
         }
 
-        if (Main.npc[index].ModNPC is BetaMob mob) mob.Home = slot.Zone;
+        BetaMobGlobal.Mark(Main.npc[index]);
         slot.NpcIndex = index;
-        Main.npc[index].netUpdate = true;
     }
 
     /// <summary>
@@ -151,17 +153,19 @@ public class BetaDirector : ModSystem
         return null;
     }
 
-    /// <summary>True when no tile of any kind lies within the 64x64 px box around the point (a margin beyond the mob's own size).</summary>
+    /// <summary>Spawns keep this many tiles clear of any block, beyond the mob's own size (so 4 tiles from its centre).</summary>
+    const int WallClearanceTiles = 3;
+
+    /// <summary>True when no tile of any kind lies within the clearance box around the point: so not inside a wall, nor within 3 blocks of one.</summary>
     static bool IsClear(Vector2 center)
     {
-        int left = (int)((center.X - 32f) / 16f);
-        int right = (int)((center.X + 32f) / 16f);
-        int top = (int)((center.Y - 32f) / 16f);
-        int bottom = (int)((center.Y + 32f) / 16f);
+        int reach = WallClearanceTiles + 1;
+        int cx = (int)(center.X / 16f);
+        int cy = (int)(center.Y / 16f);
 
-        for (int x = left; x <= right; x++)
+        for (int x = cx - reach; x <= cx + reach; x++)
         {
-            for (int y = top; y <= bottom; y++)
+            for (int y = cy - reach; y <= cy + reach; y++)
             {
                 if (!WorldGen.InWorld(x, y, 2) || Main.tile[x, y].HasTile) return false;
             }
@@ -170,28 +174,13 @@ public class BetaDirector : ModSystem
         return true;
     }
 
-    static void Announce(Vector2 point, int seconds)
-    {
-        if (Main.netMode == NetmodeID.Server)
-        {
-            ModPacket packet = ModContent.GetInstance<CTG2>().GetPacket();
-            packet.Write((byte)MessageType.MobTelegraph);
-            packet.Write(point.X);
-            packet.Write(point.Y);
-            packet.Write((byte)Math.Min(seconds, 255));
-            packet.Send();
-        }
-        else
-        {
-            MobTelegraphs.Add(point, seconds * 60);
-        }
-    }
+    static void Announce(Vector2 point) => SpawnIndicator.Spawn(point);
 
     void Reset()
     {
         foreach (Slot slot in m_Slots)
         {
-            if (slot.NpcIndex >= 0 && Main.npc[slot.NpcIndex].active && Main.npc[slot.NpcIndex].type == slot.NpcType)
+            if (slot.NpcIndex >= 0 && BetaMobGlobal.Is(Main.npc[slot.NpcIndex]) && Main.npc[slot.NpcIndex].type == slot.NpcType)
                 Main.npc[slot.NpcIndex].active = false;
         }
 
@@ -202,37 +191,6 @@ public class BetaDirector : ModSystem
         for (int i = 0; i < Main.maxPlayers; i++)
         {
             if (Main.player[i].active) Main.player[i].GetModPlayer<PlayerOfferings>().ServerClear();
-        }
-    }
-}
-
-/// <summary>Client side: shows a swirl of dust where a mob is about to appear.</summary>
-public class MobTelegraphs : ModSystem
-{
-    static readonly List<(Vector2 Position, int TicksLeft)> s_Active = new();
-
-    public static void Add(Vector2 position, int ticks) => s_Active.Add((position, ticks));
-
-    public override void PostUpdateEverything()
-    {
-        if (Main.dedServ) return;
-
-        for (int i = s_Active.Count - 1; i >= 0; i--)
-        {
-            var (position, ticksLeft) = s_Active[i];
-            if (ticksLeft <= 0)
-            {
-                s_Active.RemoveAt(i);
-                continue;
-            }
-
-            s_Active[i] = (position, ticksLeft - 1);
-            if (ticksLeft % 3 != 0) continue;
-
-            float angle = Main.GameUpdateCount * 0.15f;
-            float radius = 10f + ticksLeft / 300f * 30f;
-            Dust dust = Dust.NewDustPerfect(position + angle.ToRotationVector2() * radius, DustID.PurpleTorch, Vector2.Zero, 100, default, 1.4f);
-            dust.noGravity = true;
         }
     }
 }

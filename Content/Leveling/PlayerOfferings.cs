@@ -57,7 +57,7 @@ public class PlayerOfferings : ModPlayer
     public override void Kill(double damage, int hitDirection, bool pvp, PlayerDeathReason damageSource) => ServerClear();
 }
 
-/// <summary>A glowing orb above the head of every player carrying an offering (one per offering, up to five), so carriers can be hunted.</summary>
+/// <summary>A glowing dot above the head of every player carrying an offering, so carriers can be hunted.</summary>
 public class OfferingOrbLayer : PlayerDrawLayer
 {
     public override Position GetDefaultPosition() => new AfterParent(PlayerDrawLayers.Head);
@@ -71,16 +71,14 @@ public class OfferingOrbLayer : PlayerDrawLayer
     protected override void Draw(ref PlayerDrawSet drawInfo)
     {
         Player player = drawInfo.drawPlayer;
-        int count = System.Math.Min(5, player.GetModPlayer<PlayerOfferings>().Count);
         var pixel = TextureAssets.MagicPixel.Value;
         float pulse = 0.75f + 0.25f * (float)System.Math.Sin(Main.GlobalTimeWrappedHourly * 6f);
-        var color = new Color(190, 110, 255) * pulse;
+        var glow = new Color(190, 110, 255) * (0.55f * pulse);
+        var core = new Color(255, 235, 255);
 
-        float startX = -(count - 1) * 7f;
-        for (int i = 0; i < count; i++)
-        {
-            Vector2 center = drawInfo.Position + new Vector2(player.width / 2f + startX + i * 14f, -20f) - Main.screenPosition;
-            drawInfo.DrawDataCache.Add(new DrawData(pixel, center.Floor(), null, color, 0f, new Vector2(0.5f, 0.5f), new Vector2(8f, 8f), Microsoft.Xna.Framework.Graphics.SpriteEffects.None, 0));
-        }
+        // One dot above the head, however many offerings are carried.
+        Vector2 center = (drawInfo.Position + new Vector2(player.width / 2f, -14f) - Main.screenPosition).Floor();
+        drawInfo.DrawDataCache.Add(new DrawData(pixel, center, null, glow, 0f, pixel.Size() / 2f, new Vector2(10f / pixel.Width, 10f / pixel.Height), Microsoft.Xna.Framework.Graphics.SpriteEffects.None, 0));
+        drawInfo.DrawDataCache.Add(new DrawData(pixel, center, null, core, 0f, pixel.Size() / 2f, new Vector2(5f / pixel.Width, 5f / pixel.Height), Microsoft.Xna.Framework.Graphics.SpriteEffects.None, 0));
     }
 }

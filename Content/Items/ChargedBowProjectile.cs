@@ -186,20 +186,17 @@ public class ChargedBowProjectile : ModProjectile
                     ammoLocked = true;
                 }
 
-                // Level attack speed (beta gamemode) also speeds up the draw; 1 outside the beta gamemode.
-                float drawSpeed = player.GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().AttackSpeedMultiplier;
-
                 if (!player.HasBuff(ModContent.BuffType<Haste>()))
                 {
-                    if (isShimmer) charge += 1f * drawSpeed;
-                    else if (isHellfire) charge += 0.8f * drawSpeed;
-                    else charge += 0.333f * drawSpeed;
+                    if (isShimmer) charge += 1f;
+                    else if (isHellfire) charge += 0.8f;
+                    else charge += 0.333f;
                 }
                 else
                 {
-                    if (isShimmer) charge += 1.4f * drawSpeed;
-                    else if (isHellfire) charge += 1.12f * drawSpeed;
-                    else charge += 0.466f * drawSpeed;
+                    if (isShimmer) charge += 1.4f;
+                    else if (isHellfire) charge += 1.12f;
+                    else charge += 0.466f;
                 }
 
                 if (charge >= 40f && c1 == 0f) {

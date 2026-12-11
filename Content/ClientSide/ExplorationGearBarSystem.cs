@@ -20,6 +20,9 @@ public class JetpackFuelBarSystem : ModSystem
 {
     // PlayerBars-like defaults used when PlayerBars is not loaded / reflection fails.
     private const float DefaultScale = 1.2f;
+
+    /// <summary>The size every bar of ours is drawn at (PlayerBars' own size when it is loaded).</summary>
+    public static float BarScale => GetBarsSettings().scale;
     private const int DefaultOffset = 28;
 
     // Cached reflection handles into PlayerBars.UI.BarsContainer (resolved lazily, once).

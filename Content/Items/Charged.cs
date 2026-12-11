@@ -12,13 +12,6 @@ public class Charged : GlobalItem
     private uint useDelay = 50; // Overall maximum firerate
     private uint rightClickLastUsedCounter; // separate cooldown tracker for manual-fire path
 
-    /// <summary>The delay between shots, shortened by level attack speed (beta gamemode; unchanged outside it).</summary>
-    private uint EffectiveDelay(Player player)
-    {
-        float speed = player.GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().AttackSpeedMultiplier;
-        return (uint)System.Math.Max(1, System.Math.Round(useDelay / speed));
-    }
-
     public override void SetDefaults(Item item)
     {
         base.SetDefaults(item);
@@ -40,7 +33,7 @@ public class Charged : GlobalItem
 
         if (item.useAmmo == AmmoID.Arrow && Affected && player.ownedProjectileCounts[ModContent.ProjectileType<ChargedBowProjectile>()] == 0)
         {
-            if (Main.GameUpdateCount - manager.class1LastUsedCounter >= EffectiveDelay(player))
+            if (Main.GameUpdateCount - manager.class1LastUsedCounter >= useDelay)
             {
                 manager.class1LastUsedCounter = Main.GameUpdateCount;
 
@@ -115,7 +108,7 @@ public class Charged : GlobalItem
         if (player.ownedProjectileCounts[ModContent.ProjectileType<ChargedBowProjectile>()] > 0)
             return;
 
-        if (Main.GameUpdateCount - rightClickLastUsedCounter < EffectiveDelay(player))
+        if (Main.GameUpdateCount - rightClickLastUsedCounter < useDelay)
             return;
 
         if (item.mana > 0 && !player.CheckMana(item, -1, true))

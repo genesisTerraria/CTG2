@@ -406,7 +406,8 @@ public class ModifyHurtModPlayer : ModPlayer
         // OnHurt re-fires on the server and on every remote client. Now that it's synced, gate them so they still fire once
         bool attackerIsLocal = attackerIndex == Main.myPlayer;
 
-        if (projIndex >= 0 && projIndex < Main.maxProjectiles)
+        // attackerIndex is -1 (or 255) for projectiles fired by NPCs, which have no attacking player to look at.
+        if (projIndex >= 0 && projIndex < Main.maxProjectiles && attackerIndex >= 0 && attackerIndex < Main.maxPlayers)
         {
             Projectile proj = Main.projectile[projIndex];
 
@@ -452,7 +453,7 @@ public class ModifyHurtModPlayer : ModPlayer
         // }
 
         // Ninja section
-        if (info.DamageSource.SourceProjectileType == ModContent.ProjectileType<ThrowingStarsProjectile>() && Player.whoAmI == Main.myPlayer)
+        if (attackerIndex >= 0 && attackerIndex < Main.maxPlayers && info.DamageSource.SourceProjectileType == ModContent.ProjectileType<ThrowingStarsProjectile>() && Player.whoAmI == Main.myPlayer)
         {
             Player attacker = Main.player[attackerIndex];
             attacker.AddBuff(ModContent.BuffType<Hypervision>(), 60);

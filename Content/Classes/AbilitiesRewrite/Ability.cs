@@ -123,8 +123,11 @@ namespace CTG2.Content
         public int Cooldown { get; private set; } = 0;
         public bool OnCooldown => Cooldown > 0;
 
-        public void SetCooldown(int seconds) => Cooldown = seconds * 60;
-        public void SetCooldownTicks(int ticks) => Cooldown = ticks;
+        // Cooldowns shrink with level (beta gamemode, up to 25%); unchanged outside it.
+        int Scale(float ticks) => (int)System.Math.Round(ticks * Player.GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().CooldownMultiplier);
+
+        public void SetCooldown(int seconds) => Cooldown = Scale(seconds * 60f);
+        public void SetCooldownTicks(int ticks) => Cooldown = Scale(ticks);
 
         // ── Arbitrary state ───────────────────────────────────────────────────────
 

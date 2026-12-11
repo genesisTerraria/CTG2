@@ -22,18 +22,8 @@ public class PlayerLevel : ModPlayer
     public int Level => LevelingRules.LevelOf(Xp);
     public float Bonus => LevelingRules.Enabled ? LevelingRules.BonusFraction(Level) : 0f;
 
-    /// <summary>
-    /// How much faster this player attacks (1 = normal, 1.25 at level 20). What it speeds up depends on the class: mana classes regain
-    /// mana faster; weapons with their own delay (the Archer's bow) shoot and draw faster; everything else uses a shorter use time.
-    /// </summary>
-    public float AttackSpeedMultiplier => 1f + LevelingRules.MaxAttackSpeedBonus * Bonus;
-
-    /// <summary>The class spends mana on its attacks (more than the single point every non-mana class has).</summary>
-    public bool UsesMana => Player.GetModPlayer<ClassesNamespace.ClassSystem>().currentMana > 1;
-
-    // Mana regeneration scaling (mana classes).
-    float m_LastMana = -1f;
-    float m_ManaCarry;
+    /// <summary>Multiplier for ability cooldowns: 1 at level 1, down to 0.75 at level 20 (1 outside the beta gamemode).</summary>
+    public float CooldownMultiplier => 1f - LevelingRules.MaxCooldownReduction * Bonus;
 
     // ---- Changing XP (server, or single player) ----
 
@@ -125,42 +115,9 @@ public class PlayerLevel : ModPlayer
         // Damage reduction: 0% at level 1 up to the maximum.
         Player.endurance += LevelingRules.MaxDamageReduction * bonus;
 
-        // Attack speed, up to +25%. Mana classes get it as mana regeneration (see PostUpdate) and the Archer's bow as a shorter delay and
-        // faster draw (Charged, ChargedBowProjectile); every other class gets a shorter use time on its weapons.
-        if (!UsesMana) Player.GetAttackSpeed(DamageClass.Generic) += LevelingRules.MaxAttackSpeedBonus * bonus;
-
         // Mining speed: 80% of normal at level 1, up to +100% on top of that. pickSpeed is a use-time multiplier, so lower is faster.
         float miningSpeed = LevelingRules.BaseMiningSpeed * (1f + LevelingRules.MaxMiningSpeedBonus * bonus);
         Player.pickSpeed /= miningSpeed;
-    }
-
-    /// <summary>
-    /// Mana classes: scales how fast mana comes back by the attack speed bonus. Whatever mana the game regenerated this tick (including the
-    /// fraction still building up in manaRegenCount) is increased by the bonus, so regeneration delays and class rules still apply.
-    /// Only the owner's copy does this; other machines get the result through the usual mana sync.
-    /// </summary>
-    public override void PostUpdate()
-    {
-        if (Player.whoAmI != Main.myPlayer || !LevelingRules.Enabled || !UsesMana)
-        {
-            m_LastMana = -1f;
-            return;
-        }
-
-        float now = Player.statMana + Player.manaRegenCount / 120f;
-        if (m_LastMana >= 0f && now > m_LastMana)
-        {
-            m_ManaCarry += (now - m_LastMana) * (AttackSpeedMultiplier - 1f);
-            int whole = (int)m_ManaCarry;
-            if (whole > 0)
-            {
-                m_ManaCarry -= whole;
-                Player.statMana = System.Math.Min(Player.statManaMax2, Player.statMana + whole);
-                now = Player.statMana + Player.manaRegenCount / 120f;
-            }
-        }
-
-        m_LastMana = now;
     }
 
     public override void UpdateLifeRegen()
