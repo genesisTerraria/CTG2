@@ -225,6 +225,7 @@ NPCs: {
 	SlimerClone.DisplayName: Slimer Clone
 	RammerMob.DisplayName: Rammer Mob
 	ShooterMob.DisplayName: Shooter Mob
+	GemBarrier.DisplayName: Gem Barrier
 }
 
 Projectiles: {

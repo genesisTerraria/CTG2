@@ -184,7 +184,8 @@ namespace CTG2
         SyncPlayerClass = 137,  // server to clients, tells everyone which class a player picked
         SyncPlayerXp = 138,     // server to clients: a player's total XP this match
         SyncOfferings = 139,    // server to clients: how many offerings a player carries
-        AltarProgress = 141     // server to one client: cash-in channel progress 0..100 (255 = not channeling)
+        AltarProgress = 141,    // server to one client: cash-in channel progress 0..100 (255 = not channeling)
+        BarrierFallen = 142     // server to all clients: a gem barrier went down (team)
     }
 
     public class CTG2 : Mod
@@ -1853,6 +1854,15 @@ namespace CTG2
 
                     break;
                 }
+                case (byte)MessageType.BarrierFallen:
+                {
+                    reader.ReadByte(); // the barrier's team, for later use
+
+                    if (Main.netMode == NetmodeID.MultiplayerClient)
+                        global::CTG2.Content.Leveling.BarrierSystem.PlayFallSound();
+
+                    break;
+                }
                 case (byte)MessageType.AltarProgress:
                 {
                     int percent = reader.ReadByte();
@@ -2407,7 +2417,10 @@ namespace CTG2
                         ? ModContent.GetInstance<GameManager>().RedGem 
                         : ModContent.GetInstance<GameManager>().BlueGem;
 
-                    if (Main.netMode == NetmodeID.Server && !gem.IsHeld)
+                    // Beta gamemode: the gem can't be taken while its barrier stands.
+                    bool barrierUp = global::CTG2.Content.Leveling.GemBarrier.IsUp(gemId == 1 ? 1 : 3);
+
+                    if (Main.netMode == NetmodeID.Server && !gem.IsHeld && !barrierUp)
                     {
                         // Server is the single source of truth — first request wins
                         gem.IsHeld = true;

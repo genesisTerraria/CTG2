@@ -38,6 +38,16 @@ public static class LevelingRules
     public const int CourtyardFirstSpawnTicks = 45 * 60;
     public const int MidFirstSpawnTicks = 120 * 60;
 
+    /// <summary>Gem barrier: health, XP per point of player damage dealt to it, and the window over which it decays away.</summary>
+    public const int BarrierHealth = 600;
+    /// <summary>The bonus for a barrier that took full player damage; each player gets their share of it (pool / health XP per point).</summary>
+    public const int BarrierXpPool = 2500;
+    public const float BarrierXpPerDamage = BarrierXpPool / (float)BarrierHealth;
+    /// <summary>After a hit the barrier ignores further hits for this long.</summary>
+    public const int BarrierImmuneTicks = 20;
+    public const int BarrierDecayStartTicks = 5 * 60 * 60;
+    public const int BarrierDecayEndTicks = 10 * 60 * 60;
+
     public const float KillPool = 1200f;
     public const float PoolBonusPerExtraContributor = 0.1f;
     public const float PoolBonusCap = 0.4f;

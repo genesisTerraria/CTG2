@@ -188,6 +188,7 @@ public class GemFunctionality : ModPlayer
 
         if (player.team == 3 && player.Hitbox.Intersects(redGem.GemHitbox) 
             && !redGem.IsHeld && !redGem.IsPickupPending   // <-- new flag
+            && !global::CTG2.Content.Leveling.GemBarrier.IsUp(1) // the gem's barrier (beta gamemode) must be down
             && !player.dead && !player.ghost)
         {
             redGem.IsPickupPending = true; // prevent spamming requests
@@ -202,6 +203,7 @@ public class GemFunctionality : ModPlayer
 
         else if (player.team == 1 && player.Hitbox.Intersects(blueGem.GemHitbox) 
             && !blueGem.IsHeld && !blueGem.IsPickupPending   // <-- new flag
+            && !global::CTG2.Content.Leveling.GemBarrier.IsUp(3)
             && !player.dead && !player.ghost)
         {
             blueGem.IsPickupPending = true; // prevent spamming requests

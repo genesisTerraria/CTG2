@@ -121,6 +121,37 @@ public class BetaMobProjectiles : GlobalProjectile
         }
     }
 
+    /// <summary>
+    /// Aerial Bane arrows split into five sub-arrows when they hit an NPC, unless the arrow's second AI value is -1 (that is how the
+    /// sub-arrows themselves are marked). Setting it before the hit on a beta mob means no sub-arrows spawn there.
+    /// </summary>
+    public override void ModifyHitNPC(Projectile projectile, NPC target, ref NPC.HitModifiers modifiers)
+    {
+        if (projectile.type == ProjectileID.DD2BetsyArrow && BetaMobGlobal.Is(target)) projectile.ai[1] = -1f;
+    }
+
+    static bool IsNebula(Projectile projectile) =>
+        projectile.type == ProjectileID.NebulaArcanum || projectile.type == ProjectileID.NebulaArcanumSubshot
+        || projectile.type == ProjectileID.NebulaArcanumExplosionShot || projectile.type == ProjectileID.NebulaArcanumExplosionShotShard;
+
+    /// <summary>
+    /// Nebula Arcanum shots do not home in on beta mobs: while one runs its AI, the mobs count as "not chaseable" (the flag homing weapons
+    /// check), and they are switched back right after. Nothing else is affected.
+    /// </summary>
+    public override bool PreAI(Projectile projectile)
+    {
+        if (IsNebula(projectile)) SetMobsChaseable(false);
+        return true;
+    }
+
+    static void SetMobsChaseable(bool chaseable)
+    {
+        foreach (NPC npc in Main.npc)
+        {
+            if (BetaMobGlobal.Is(npc)) npc.chaseable = chaseable;
+        }
+    }
+
     /// <summary>Re-applied every tick so every machine's copy (which a player's own client uses to take the hit) has the same damage.</summary>
     /// <summary>
     /// Mob projectiles never push players, and deal what <see cref="BetaMobStats.ProjectileDamage"/> says: the game doubles damage from
@@ -136,6 +167,7 @@ public class BetaMobProjectiles : GlobalProjectile
 
     public override void PostAI(Projectile projectile)
     {
+        if (IsNebula(projectile)) SetMobsChaseable(true);
         if (FromBetaMob) projectile.damage = BetaMobStats.ProjectileDamage;
     }
 
