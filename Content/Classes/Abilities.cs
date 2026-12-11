@@ -1747,7 +1747,7 @@ namespace CTG2.Content
                         GladiatorOnUse2();
                         break;
                     case 10:
-                        SetCooldown2(6);
+                        SetCooldown2(12);
                         MinerOnUse2();
                         break;
                     case 15:
