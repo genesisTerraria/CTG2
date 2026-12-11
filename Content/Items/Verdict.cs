@@ -495,7 +495,6 @@ namespace CTG2.Content.Items
             var shield = Main.LocalPlayer.GetModPlayer<PaladinShieldPlayer>();
             shield.Health = Math.Min(PaladinShieldPlayer.MaxHealth, shield.Health + Verdict.HammerShieldRestore);
 
-            SoundEngine.PlaySound(SoundID.Item29.WithPitchOffset(0.4f).WithVolumeScale(1.2f), position);
             for (int i = 0; i < 14; i++)
             {
                 Dust dust = Dust.NewDustPerfect(position + Main.rand.NextVector2Circular(12f, 12f), DustID.GoldFlame, Main.rand.NextVector2Circular(4f, 4f), 0, default, 1.5f);

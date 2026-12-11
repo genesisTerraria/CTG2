@@ -229,7 +229,6 @@ namespace CTG2.Content.Items
 
                 var shield = attacker.GetModPlayer<PaladinShieldPlayer>();
                 shield.Health = Math.Min(PaladinShieldPlayer.MaxHealth, shield.Health + BashShieldRestore);
-                SoundEngine.PlaySound(SoundID.Item37.WithPitchOffset(-0.2f), Player.Center);
             }
         }
 
