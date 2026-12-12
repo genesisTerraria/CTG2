@@ -18,9 +18,9 @@ namespace CTG2.Content.Items
     /// </summary>
     public class Verdict : ModItem
     {
-        public const int SpearBaseDamage = 22;
+        public const int SpearBaseDamage = 24;
         public const float SpearFullChargeDamage = 32f;
-        public const float HammerDamage = 35f;
+        public const float HammerDamage = 36f;
         public const float HammerShieldRestore = 15f;
 
         public override string Texture => "Terraria/Images/Item_3836"; // the spear's icon
@@ -138,8 +138,33 @@ namespace CTG2.Content.Items
 
         public void StartHammerCooldown() => m_HammerCooldown = HammerCooldownTicks;
 
+        // The hotbar slot Verdict was held in when a swing started; the player cannot leave it until the swing (or charge) is over.
+        private int m_LockedSlot = -1;
+
+        public override void PreUpdate()
+        {
+            if (Player.whoAmI != Main.myPlayer) return;
+
+            if (!SwingOut) m_LockedSlot = -1;
+            else if (m_LockedSlot < 0) m_LockedSlot = Player.selectedItem;
+        }
+
+        /// <summary>Puts the hotbar selection back while a swing or charge is out (the hotbar keys and scroll wheel run after PreUpdate).</summary>
+        private void HoldSelection()
+        {
+            if (Player.whoAmI != Main.myPlayer || m_LockedSlot < 0) return;
+            if (Player.selectedItem != m_LockedSlot) Player.selectedItem = m_LockedSlot;
+        }
+
+        public override bool PreItemCheck()
+        {
+            HoldSelection();
+            return true;
+        }
+
         public override void PostUpdate()
         {
+            HoldSelection();
             if (m_SpearCooldown > 0) m_SpearCooldown--;
             if (m_HammerCooldown > 0) m_HammerCooldown--;
         }
@@ -151,6 +176,7 @@ namespace CTG2.Content.Items
         public void Reset()
         {
             Hits = 0;
+            m_LockedSlot = -1;
             m_SpearCooldown = 0;
             m_HammerCooldown = 0;
         }
