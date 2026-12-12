@@ -83,7 +83,7 @@ namespace CTG2.Content.Items
         public const int RegenDelayTicks = 60;       // the shield's health starts coming back this long after it stops blocking
         public const int CooldownTicks = 48;         // after lowering the shield (let go, or it broke)
         public const float WalkSpeedFactor = 0.5f;   // same slow as the Archer's charged luminite arrow
-        public const int SlowRampTicks = 36;         // the slow builds up over 0.6s after raising, so a quick block costs almost no speed
+        public const int SlowRampTicks = 30;         // the slow builds up over 0.5s after raising, so a quick block costs almost no speed
         // A hit blocks when its source is within this angle of where the shield points.
         public static readonly float FrontHalfAngle = MathHelper.ToRadians(80f);
         private const int ResendTicks = 30;
@@ -131,7 +131,7 @@ namespace CTG2.Content.Items
                 return;
             }
 
-            // Slower walk, but momentum is kept: only the speed caps drop, nothing is zeroed. The slow ramps in linearly over 0.6s.
+            // Slower walk, but momentum is kept: only the speed caps drop, nothing is zeroed. The slow ramps in linearly over 0.5s.
             float slow = MathHelper.Lerp(1f, WalkSpeedFactor, Math.Min(1f, ++m_UpTicks / (float)SlowRampTicks));
             Player.moveSpeed *= slow;
             Player.maxRunSpeed *= slow;
@@ -147,9 +147,26 @@ namespace CTG2.Content.Items
             if (Player.whoAmI == Main.myPlayer)
                 UpdateOwner();
 
+            if (Visible)
+                PoseArm();
+
             if (Visible && !Main.dedServ)
                 SpawnParticles();
         }
+
+        /// <summary>The front arm reaches out toward the shield. The arms are reset every tick, so this is set every tick.</summary>
+        private void PoseArm()
+        {
+            if (Player.whoAmI != Main.myPlayer)
+                Player.direction = Math.Cos(AimAngle) >= 0 ? 1 : -1;
+
+            // A composite arm's rotation is the world angle it points along, minus a quarter turn, whichever way the player faces.
+            Player.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.Full, AimAngle - MathHelper.PiOver2);
+        }
+
+        /// <summary>Where the shield is held: just past the front hand.</summary>
+        public Vector2 HeldPosition()
+            => Player.GetFrontHandPosition(Player.CompositeArmStretchAmount.Full, AimAngle - MathHelper.PiOver2) + AimAngle.ToRotationVector2() * 10f;
 
         private void SpawnParticles()
         {
@@ -356,7 +373,6 @@ namespace CTG2.Content.Items
     /// <summary>Draws the raised shield in front of the player, plus a thin health bar under it.</summary>
     public class PaladinShieldLayer : PlayerDrawLayer
     {
-        private const float DistanceFromPlayer = 24f;
 
         private static Texture2D s_Texture;
         private static Rectangle s_Source;
@@ -429,7 +445,7 @@ namespace CTG2.Content.Items
             const float spriteScale = 1.35f * 0.8f;
 
             float angle = shield.AimAngle;
-            Vector2 position = player.Center + angle.ToRotationVector2() * DistanceFromPlayer + new Vector2(0f, player.gfxOffY);
+            Vector2 position = shield.HeldPosition() + new Vector2(0f, player.gfxOffY);
 
             // The same turn on both sides: aimed left it faces out correctly, so aimed right it must use that turn too.
             float rotation = angle;

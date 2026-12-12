@@ -197,7 +197,7 @@ namespace CTG2.Content.Items
         }
 
         /// <summary>Keeps the owner holding the swing so the arm and facing follow it.</summary>
-        protected void Hold(float rotation, int holdTicks = 2)
+        protected void Hold(float rotation, int holdTicks = 2, Player.CompositeArmStretchAmount frontArm = Player.CompositeArmStretchAmount.Full)
         {
             Player player = Owner;
             Projectile.Center = player.MountedCenter;
@@ -205,7 +205,16 @@ namespace CTG2.Content.Items
             player.itemTime = holdTicks;
             player.itemAnimation = holdTicks;
             player.itemRotation = MathHelper.WrapAngle(rotation - (player.direction < 0 ? MathHelper.Pi : 0f));
+
+            // Both hands on the weapon, reaching along it (the arms are reset every tick, so this is set every tick).
+            // A composite arm's rotation is the world angle it points along, minus a quarter turn, whichever way the player faces.
+            player.SetCompositeArmFront(true, frontArm, rotation - MathHelper.PiOver2);
+            player.SetCompositeArmBack(true, Player.CompositeArmStretchAmount.Quarter, rotation - MathHelper.PiOver2);
         }
+
+        /// <summary>Where the front hand is, for lining the weapon up with it.</summary>
+        protected Vector2 FrontHand(float rotation, Player.CompositeArmStretchAmount frontArm = Player.CompositeArmStretchAmount.Full)
+            => Owner.GetFrontHandPosition(frontArm, rotation - MathHelper.PiOver2);
 
         public override void OnKill(int timeLeft)
         {
@@ -304,8 +313,12 @@ namespace CTG2.Content.Items
             }
 
             player.direction = Projectile.velocity.X >= 0f ? 1 : -1;
-            Hold(Projectile.velocity.ToRotation(), 1);   // 1 so the item can be switched the moment the thrust ends
+            Hold(Projectile.velocity.ToRotation(), 1, SpearFrontArm());   // 1 so the item can be switched the moment the thrust ends
         }
+
+        // The front arm draws in as the spear is pulled back.
+        private Player.CompositeArmStretchAmount SpearFrontArm()
+            => State == 0f && Charge >= MaxCharge / 2f ? Player.CompositeArmStretchAmount.ThreeQuarters : Player.CompositeArmStretchAmount.Full;
 
         /// <summary>How far the spear's tip is from the player's center, in pixels.</summary>
         private float TipDistance()
@@ -356,11 +369,15 @@ namespace CTG2.Content.Items
             float artLength = SpriteScale * (float)Math.Sqrt(art.Width * art.Width + art.Height * art.Height);
 
             Vector2 aim = Projectile.velocity;
-            Vector2 grip = Tip - aim * artLength;
             float angle = aim.ToRotation();
+
+            // The whole spear is drawn along a line through the front hand, so the hand is gripping it at every point of the thrust.
+            Vector2 hand = FrontHand(angle, SpearFrontArm());
+            Vector2 lineShift = hand - (Owner.MountedCenter + aim * Vector2.Dot(hand - Owner.MountedCenter, aim));
+            Vector2 grip = Tip + lineShift - aim * artLength;
             Color light = Lighting.GetColor((int)(Tip.X / 16f), (int)(Tip.Y / 16f));
 
-            Vector2 shaftStart = Owner.MountedCenter + aim * 8f;
+            Vector2 shaftStart = hand - aim * 6f;
             float shaftLength = Vector2.Dot(grip + aim * 4f - shaftStart, aim);
             if (shaftLength > 0f)
             {
@@ -506,7 +523,7 @@ namespace CTG2.Content.Items
         {
             float angle = CurrentAngle();
             bool flip = Side < 0f;
-            Vector2 grip = Owner.MountedCenter + angle.ToRotationVector2() * 6f;
+            Vector2 grip = FrontHand(angle);
             Color color = Lighting.GetColor((int)(grip.X / 16f), (int)(grip.Y / 16f));
 
             DrawSprite(ItemID.PaladinsHammer, grip, angle, flip, SpriteScale, color);
