@@ -91,7 +91,7 @@
       "inventory": "paladin",
       "icon": 1206,
       "ability-cooldown": 15,
-      "ability-2-cooldown": 9,
+      "ability-2-cooldown": 8,
       "ability-3-cooldown": -1,
       "health-from-kills": 0,
       "respawn-time": 9,

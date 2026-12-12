@@ -12,14 +12,14 @@ using Terraria.ModLoader;
 namespace CTG2.Content.Items
 {
     /// <summary>
-    /// The Paladin's weapon. Left click: a spear thrust that can be charged for up to half a second (20 to 29 damage).
+    /// The Paladin's weapon. Left click: a spear thrust that can be charged for up to 0.4 seconds (22 to 32 damage).
     /// Right click: after every third spear hit, one heavy overhead "judgment" hammer swing (35 damage, and it restores shield health on a player hit).
     /// The spear and hammer each have their own cooldown, so they can be chained. The swings themselves are the two projectiles below.
     /// </summary>
     public class Verdict : ModItem
     {
-        public const int SpearBaseDamage = 20;
-        public const float SpearFullChargeDamage = 29f;
+        public const int SpearBaseDamage = 22;
+        public const float SpearFullChargeDamage = 32f;
         public const float HammerDamage = 35f;
         public const float HammerShieldRestore = 15f;
 
@@ -35,8 +35,8 @@ namespace CTG2.Content.Items
             Item.DamageType = DamageClass.Melee;
             Item.knockBack = 2f;
             Item.useStyle = ItemUseStyleID.Shoot;
-            Item.useTime = 2;
-            Item.useAnimation = 2;
+            Item.useTime = 1;
+            Item.useAnimation = 1;
             Item.noMelee = true;
             Item.noUseGraphic = true;
             Item.channel = true;
@@ -197,13 +197,13 @@ namespace CTG2.Content.Items
         }
 
         /// <summary>Keeps the owner holding the swing so the arm and facing follow it.</summary>
-        protected void Hold(float rotation)
+        protected void Hold(float rotation, int holdTicks = 2)
         {
             Player player = Owner;
             Projectile.Center = player.MountedCenter;
             player.heldProj = Projectile.whoAmI;
-            player.itemTime = 2;
-            player.itemAnimation = 2;
+            player.itemTime = holdTicks;
+            player.itemAnimation = holdTicks;
             player.itemRotation = MathHelper.WrapAngle(rotation - (player.direction < 0 ? MathHelper.Pi : 0f));
         }
 
@@ -231,16 +231,16 @@ namespace CTG2.Content.Items
         }
     }
 
-    /// <summary>The spear thrust. Hold to pull back (up to half a second), release to thrust; the thrust's damage grows with the charge.</summary>
+    /// <summary>The spear thrust. Hold to pull back (up to 0.4 seconds), release to thrust; the thrust's damage grows with the charge.</summary>
     public class VerdictSpear : VerdictSwing
     {
-        private const int MaxCharge = 30;
+        private const int MaxCharge = 24;   // 0.4 seconds
         private const int ThrustTicks = 14;
         private const float HitLength = 84f;      // the sharp end that can hurt
         private const float SpriteScale = 1.45f;  // the icon art's size (its original thickness)
         private const float RestTip = 100f;        // distance of the tip from the player at rest
         private const float PulledBackTip = 78f;
-        private const float ThrustTip = 142f;
+        private const float ThrustTip = 166f;   // 1.5 tiles further than before (142)
 
         // ai[0] = charge ticks, ai[1] = 0 charging / 1 thrusting, ai[2] = ticks into the thrust
         private ref float Charge => ref Projectile.ai[0];
@@ -277,10 +277,10 @@ namespace CTG2.Content.Items
                         if (Projectile.timeLeft % 3 == 0) Projectile.netUpdate = true;
                     }
 
-                    // Let go, or the half second is up: either way the thrust goes out on its own.
+                    // Let go, or the 0.4 seconds are up: either way the thrust goes out on its own.
                     if (!player.channel || Charge >= MaxCharge)
                     {
-                        // Released: thrust. 20 damage with no charge, 29 with a full half second.
+                        // Released: thrust. 22 damage with no charge, 32 with a full 0.4 seconds.
                         float fraction = Charge / MaxCharge;
                         float damage = MathHelper.Lerp(Verdict.SpearBaseDamage, Verdict.SpearFullChargeDamage, fraction);
                         Projectile.damage = (int)Math.Round(m_BaseDamage * damage / Verdict.SpearBaseDamage);
@@ -304,7 +304,7 @@ namespace CTG2.Content.Items
             }
 
             player.direction = Projectile.velocity.X >= 0f ? 1 : -1;
-            Hold(Projectile.velocity.ToRotation());
+            Hold(Projectile.velocity.ToRotation(), 1);   // 1 so the item can be switched the moment the thrust ends
         }
 
         /// <summary>How far the spear's tip is from the player's center, in pixels.</summary>

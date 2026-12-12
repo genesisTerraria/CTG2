@@ -79,10 +79,11 @@ namespace CTG2.Content.Items
         public const float MaxHealth = 45f;
         public const float MinToRaise = 16f;
         public const float RegenPerSecond = 8f;
-        public const float ShieldShare = 2f / 3f;    // the shield takes this much of a blocked hit, the player the rest
+        public const float ShieldShare = 0.75f;      // the shield takes this much of a blocked hit, the player the rest
         public const int RegenDelayTicks = 60;       // the shield's health starts coming back this long after it stops blocking
-        public const int CooldownTicks = 60;         // after lowering the shield (let go, or it broke)
+        public const int CooldownTicks = 48;         // after lowering the shield (let go, or it broke)
         public const float WalkSpeedFactor = 0.5f;   // same slow as the Archer's charged luminite arrow
+        public const int SlowRampTicks = 36;         // the slow builds up over 0.6s after raising, so a quick block costs almost no speed
         // A hit blocks when its source is within this angle of where the shield points.
         public static readonly float FrontHalfAngle = MathHelper.ToRadians(80f);
         private const int ResendTicks = 30;
@@ -92,6 +93,7 @@ namespace CTG2.Content.Items
         public float AimAngle;
 
         private int m_Cooldown;
+        private int m_UpTicks;
         private int m_RegenDelay;
         private bool m_NeedRelease;   // the shield broke while the button was held: the button must be let go first
         private int m_ResendTimer;
@@ -123,11 +125,16 @@ namespace CTG2.Content.Items
 
         public override void ResetEffects()
         {
-            if (!Up) return;
+            if (!Up)
+            {
+                m_UpTicks = 0;
+                return;
+            }
 
-            // Slower walk, but momentum is kept: only the speed caps drop, nothing is zeroed.
-            Player.moveSpeed *= WalkSpeedFactor;
-            Player.maxRunSpeed *= WalkSpeedFactor;
+            // Slower walk, but momentum is kept: only the speed caps drop, nothing is zeroed. The slow ramps in linearly over 0.6s.
+            float slow = MathHelper.Lerp(1f, WalkSpeedFactor, Math.Min(1f, ++m_UpTicks / (float)SlowRampTicks));
+            Player.moveSpeed *= slow;
+            Player.maxRunSpeed *= slow;
         }
 
         public override void PostUpdateEquips()
