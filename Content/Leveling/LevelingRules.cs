@@ -15,10 +15,10 @@ public static class LevelingRules
     public const int MaxXp = (MaxLevel - 1) * XpPerLevel;
 
     // Stat bonuses at level L are (L - 1) / (MaxLevel - 1) of these maximums.
-    public const float MaxDamageBonus = 0.5f;
-    public const float MaxHealthBonus = 0.5f;
-    public const float MaxRegenBonus = 0.5f;
-    public const float MaxMiningSpeedBonus = 0.5f;
+    public const float MaxDamageBonus = 0.65f;
+    public const float MaxHealthBonus = 0.65f;
+    public const float MaxRegenBonus = 0.65f;
+    public const float MaxMiningSpeedBonus = 0.65f;
     /// <summary>Ability cooldowns shrink by up to this fraction at level 20.</summary>
     public const float MaxCooldownReduction = 0.25f;
     /// <summary>Damage reduction at the maximum level, as a fraction of damage taken (0.25 = 25% less).</summary>

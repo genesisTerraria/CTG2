@@ -14,15 +14,17 @@ namespace CTG2.Content.Leveling;
 /// </summary>
 public static class BetaMobStats
 {
-    public const int Health = 350;
+    public const int Health = 250;
     /// <summary>Contact damage of the ranged mob.</summary>
     public const int Damage = 15;
     /// <summary>Contact damage of the dashing mob (the Antlion Swarmer).</summary>
     public const int RammerDamage = 20;
     /// <summary>Damage of the projectiles the ranged mob fires.</summary>
     public const int ProjectileDamage = 20;
-    /// <summary>The Swarmer moves this many times faster than vanilla (extra distance each tick, so its own turning is unchanged).</summary>
-    public const float RammerSpeedFactor = 1.5f;
+    /// <summary>The Swarmer moves this many times as fast as vanilla (extra distance each tick, so its own turning is unchanged).</summary>
+    public const float RammerSpeedFactor = 1.0f;
+    /// <summary>The Harpy moves this many times as fast as vanilla (the same way; below 1 it is held back a little each tick).</summary>
+    public const float ShooterSpeedFactor = 0.8f;
 
     /// <summary>The ranged mob (a courtyard has only this one) and the dashing mob (mid has both).</summary>
     public const int ShooterType = NPCID.Harpy;
@@ -84,12 +86,20 @@ public class BetaMobGlobal : GlobalNPC
         for (int i = 0; i < npc.buffImmune.Length; i++) npc.buffImmune[i] = true;
     }
 
-    /// <summary>The Swarmer's extra speed: after the vanilla AI it also moves a further fraction of its velocity, stopping at tiles.</summary>
+    /// <summary>
+    /// The mobs' speed change: after the vanilla AI an NPC also moves a further fraction of its velocity (or, below 1, back by a fraction of it),
+    /// stopping at tiles. The velocity itself is left alone, so the AI behaves the same.
+    /// </summary>
     public override void PostAI(NPC npc)
     {
-        if (!IsBeta || npc.type != BetaMobStats.RammerType) return;
+        if (!IsBeta) return;
 
-        Microsoft.Xna.Framework.Vector2 extra = npc.velocity * (BetaMobStats.RammerSpeedFactor - 1f);
+        float factor = npc.type == BetaMobStats.RammerType ? BetaMobStats.RammerSpeedFactor
+            : npc.type == BetaMobStats.ShooterType ? BetaMobStats.ShooterSpeedFactor
+            : 1f;
+        if (factor == 1f) return;
+
+        Microsoft.Xna.Framework.Vector2 extra = npc.velocity * (factor - 1f);
         npc.position += Collision.TileCollision(npc.position, extra, npc.width, npc.height, false, false);
     }
 
