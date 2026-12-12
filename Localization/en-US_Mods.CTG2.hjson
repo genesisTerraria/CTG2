@@ -5,7 +5,7 @@ Items: {
 		DisplayName: Verdict
 		Tooltip:
 			'''
-			Left click to thrust, hold up to 0.5s to charge for 20 to 29 damage
+			Left click to thrust, hold up to 0.4s to charge for 22 to 32 damage
 			Every 3 spear hits on players unlocks one overhead judgment: right click for a heavy hammer swing that deals 35 damage and restores 15 shield health when it hits a player
 			The spear and hammer have separate cooldowns, so you can chain them
 			'''
@@ -16,9 +16,9 @@ Items: {
 		Tooltip:
 			'''
 			Hold left or right click to raise a holy ward toward the cursor
-			Takes 2/3 of blocked hits from the front, you take the rest, and you cannot be knocked back
+			Takes 3/4 of blocked hits from the front, you take the rest, and you cannot be knocked back
 			Recharges 8 shield health per second, starting 1 second after you stop blocking; breaks at 0 and cannot be raised below 16
-			Slows your walk while raised, but never stops you
+			Slows your walk over 0.6s while raised, but never stops you
 			'''
 	}
 
@@ -289,7 +289,7 @@ Buffs: {
 
 	WardOfAvalon: {
 		DisplayName: Avalon
-		Description: A golden scabbard guards you. The next hit breaks it and returns half of that hit over 5 seconds
+		Description: A golden scabbard guards you. The next hit breaks it and returns 3/4 of that hit over 5 seconds, less the longer you wait
 	}
 
 	Retaliation: {

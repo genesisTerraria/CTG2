@@ -9,8 +9,8 @@ namespace CTG2.Content.Buffs
     /// Content/Classes/clientconfig.json refers to buffs by number (for example 357). A name that sorts before the existing buffs would
     /// shift every one of their IDs, so new buffs must sort after "Transmutated".
     ///
-    /// Carried for 3 seconds after a Paladin's Avalon bolt reaches you; a scabbard floats over your head. The next hit breaks it
-    /// and returns half of that hit over 5 seconds (handled by PaladinAbilityPlayer).
+    /// Carried for 2 seconds after a Paladin's Avalon bolt reaches you; a scabbard floats over your head. The next hit breaks it
+    /// and returns 3/4 (early) down to 1/4 (late) of that hit over 5 seconds (handled by PaladinAbilityPlayer).
     /// </summary>
     public class WardOfAvalon : ModBuff
     {

@@ -30,7 +30,9 @@ namespace CTG2.Content.Items
         public const float AvalonSpeed = 14f;
         public const float AvalonMaxTravel = 38f * 16f;      // 38 blocks, straight through anything
         public const float AvalonHomingRange = 16f * 16f;    // 16 blocks
-        public const int AvalonBuffTicks = 3 * 60;
+        public const int AvalonBuffTicks = 2 * 60;
+        public const float AvalonMaxReturn = 0.75f;   // share of the breaking hit returned when it lands right after getting the buff
+        public const float AvalonMinReturn = 0.25f;   // ...and right before the buff runs out
 
         private int m_DashTicksLeft;
         private Vector2 m_DashDirection;
@@ -192,10 +194,15 @@ namespace CTG2.Content.Items
 
             // Hit while wearing the scabbard: it breaks, and half of the hit comes back over 5 seconds.
             int avalon = ModContent.BuffType<WardOfAvalon>();
-            if (Player.HasBuff(avalon))
+            int avalonIndex = Player.FindBuffIndex(avalon);
+            if (avalonIndex >= 0)
             {
+                // The sooner after getting it you are hit, the more comes back: 3/4 of the hit at first, down to 1/4 just before it expires.
+                float timeLeft = MathHelper.Clamp(Player.buffTime[avalonIndex] / (float)AvalonBuffTicks, 0f, 1f);
+                float share = MathHelper.Lerp(AvalonMinReturn, AvalonMaxReturn, timeLeft);
+
                 Player.ClearBuff(avalon);
-                AddRegen(info.Damage / 2f);
+                AddRegen(info.Damage * share);
                 SoundEngine.PlaySound(SoundID.Item50.WithPitchOffset(0.3f), Player.Center);
             }
         }

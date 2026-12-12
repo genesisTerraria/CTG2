@@ -1731,7 +1731,7 @@ namespace CTG2.Content
                         GladiatorOnUse2();
                         break;
                     case 5:
-                        SetCooldown2(9);
+                        SetCooldown2(8);
                         Player.GetModPlayer<PaladinAbilityPlayer>().CastAvalon();
                         break;
                     case 10:
