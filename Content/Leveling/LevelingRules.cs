@@ -56,6 +56,8 @@ public static class LevelingRules
     /// <summary>XP a player earns per second while carrying the gem, and the most they can earn that way in a match.</summary>
     public const int GemHoldXpPerSecond = 10;
     public const int GemHoldXpCap = 1000;
+    /// <summary>XP for capturing the gem: at most this, and it counts toward <see cref="GemHoldXpCap"/>, so it is less once the cap is near.</summary>
+    public const int GemCaptureXp = 500;
 
     /// <summary>Gem barrier: health, XP per point of player damage dealt to it, and the window over which it decays away.</summary>
     public const int BarrierHealth = 1000;

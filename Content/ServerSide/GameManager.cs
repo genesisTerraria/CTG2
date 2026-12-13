@@ -215,6 +215,7 @@ public class GameManager : ModSystem
 
         player.GetModPlayer<PlayerManager>().gemCaptures++;
         StatsTracking.RecordGemCapture(player);
+        player.GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().ServerAddGemHoldXp(global::CTG2.Content.Leveling.LevelingRules.GemCaptureXp);
     }
 
     public void RecordGemPickup(int playerIndex)
