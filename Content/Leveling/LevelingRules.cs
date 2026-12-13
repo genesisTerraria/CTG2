@@ -11,18 +11,30 @@ namespace CTG2.Content.Leveling;
 public static class LevelingRules
 {
     public const int MaxLevel = 20;
-    public const int XpPerLevel = 1000;
-    public const int MaxXp = (MaxLevel - 1) * XpPerLevel;
+    /// <summary>XP needed to go from level 1 to 2, and how much more each following level costs than the one before.</summary>
+    public const int FirstLevelXp = 500;
+    public const int XpIncreasePerLevel = 100;
+
+    /// <summary>XP it takes to go from this level to the next.</summary>
+    public static int XpToNext(int level) => FirstLevelXp + XpIncreasePerLevel * (Math.Clamp(level, 1, MaxLevel) - 1);
+
+    /// <summary>Total XP at which this level is reached.</summary>
+    public static int XpForLevel(int level)
+    {
+        int total = 0;
+        for (int l = 1; l < Math.Clamp(level, 1, MaxLevel); l++) total += XpToNext(l);
+        return total;
+    }
+
+    public static int MaxXp => XpForLevel(MaxLevel);
 
     // Stat bonuses at level L are (L - 1) / (MaxLevel - 1) of these maximums.
-    public const float MaxDamageBonus = 0.65f;
-    public const float MaxHealthBonus = 0.65f;
-    public const float MaxRegenBonus = 0.65f;
-    public const float MaxMiningSpeedBonus = 0.65f;
+    public const float MaxDamageBonus = 0.75f;
+    public const float MaxHealthBonus = 0.75f;
+    public const float MaxRegenBonus = 0.5f;
+    public const float MaxMiningSpeedBonus = 1.0f;
     /// <summary>Ability cooldowns shrink by up to this fraction at level 20.</summary>
     public const float MaxCooldownReduction = 0.25f;
-    /// <summary>Damage reduction at the maximum level, as a fraction of damage taken (0.25 = 25% less).</summary>
-    public const float MaxDamageReduction = 0.25f;
     /// <summary>Pickaxe speed at level 1, as a fraction of the normal speed.</summary>
     public const float BaseMiningSpeed = 0.8f;
 
@@ -37,6 +49,13 @@ public static class LevelingRules
     public const int MobTelegraphTicks = 5 * 60;
     public const int CourtyardFirstSpawnTicks = 45 * 60;
     public const int MidFirstSpawnTicks = 120 * 60;
+
+    /// <summary>Gem barriers are switched off for now (the code stays): the gem can be taken from the start, as in pubs and scrims.</summary>
+    public static bool BarrierEnabled => false;
+
+    /// <summary>XP a player earns per second while carrying the gem, and the most they can earn that way in a match.</summary>
+    public const int GemHoldXpPerSecond = 10;
+    public const int GemHoldXpCap = 1000;
 
     /// <summary>Gem barrier: health, XP per point of player damage dealt to it, and the window over which it decays away.</summary>
     public const int BarrierHealth = 1000;
@@ -64,7 +83,12 @@ public static class LevelingRules
     /// <summary>Levels and XP only exist in the beta gamemode.</summary>
     public static bool Enabled => ModContent.GetInstance<GameManager>()?.betaConfig ?? false;
 
-    public static int LevelOf(int xp) => Math.Min(MaxLevel, 1 + Math.Max(0, xp) / XpPerLevel);
+    public static int LevelOf(int xp)
+    {
+        int level = 1;
+        while (level < MaxLevel && xp >= XpForLevel(level + 1)) level++;
+        return level;
+    }
 
     /// <summary>0 at level 1, 1 at the maximum level.</summary>
     public static float BonusFraction(int level) => (Math.Clamp(level, 1, MaxLevel) - 1) / (float)(MaxLevel - 1);

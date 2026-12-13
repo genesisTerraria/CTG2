@@ -26,7 +26,7 @@ public class GemBarrier : ModNPC
     /// <summary>True while a barrier of this team's gem is standing (beta gamemode).</summary>
     public static bool IsUp(int gemTeam)
     {
-        if (!LevelingRules.Enabled) return false;
+        if (!LevelingRules.Enabled || !LevelingRules.BarrierEnabled) return false;
 
         foreach (NPC npc in Main.npc)
         {
@@ -208,7 +208,7 @@ public class BarrierSystem : ModSystem
         if (Main.netMode == NetmodeID.MultiplayerClient) return;
 
         var manager = ModContent.GetInstance<Content.ServerSide.GameManager>();
-        bool inMatch = LevelingRules.Enabled && manager.MatchStage == 2;
+        bool inMatch = LevelingRules.Enabled && LevelingRules.BarrierEnabled && manager.MatchStage == 2;
         if (!inMatch)
         {
             if (s_WasRunning) Clear();

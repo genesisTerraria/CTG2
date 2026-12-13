@@ -32,8 +32,9 @@ public class LevelHud : ModSystem
 
         PlayerLevel level = Main.LocalPlayer.GetModPlayer<PlayerLevel>();
         bool maxed = level.Level >= LevelingRules.MaxLevel;
-        int intoLevel = maxed ? LevelingRules.XpPerLevel : level.Xp % LevelingRules.XpPerLevel;
-        float fraction = intoLevel / (float)LevelingRules.XpPerLevel;
+        int levelCost = LevelingRules.XpToNext(level.Level);
+        int intoLevel = maxed ? levelCost : level.Xp - LevelingRules.XpForLevel(level.Level);
+        float fraction = intoLevel / (float)levelCost;
 
         // One strip with the ability icons: the icons sit centred about 32 px above the bottom edge (see UIManager), so the XP bar runs
         // along the very bottom directly beneath them, with the level on its left and the XP count on its right.
@@ -60,7 +61,7 @@ public class LevelHud : ModSystem
 
         if (!maxed)
         {
-            string xpText = $"{intoLevel}/{LevelingRules.XpPerLevel}";
+            string xpText = $"{intoLevel}/{levelCost}";
             Vector2 xpSize = font.MeasureString(xpText) * scale;
             Utils.DrawBorderString(spriteBatch, xpText, new Vector2(x + BarWidth + 8f, y + BarHeight / 2f - xpSize.Y / 2f), Color.White, scale);
         }

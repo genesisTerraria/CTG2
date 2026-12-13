@@ -19,6 +19,9 @@ public class PlayerLevel : ModPlayer
     /// <summary>Mobs this player landed the last hit on this match.</summary>
     public int MobKills { get; private set; }
 
+    /// <summary>XP earned this match from carrying the gem (server only; capped).</summary>
+    int m_GemHoldXp;
+
     public int Level => LevelingRules.LevelOf(Xp);
     public float Bonus => LevelingRules.Enabled ? LevelingRules.BonusFraction(Level) : 0f;
 
@@ -110,6 +113,18 @@ public class PlayerLevel : ModPlayer
         if (Main.netMode == NetmodeID.SinglePlayer) ShowGain(Xp - before, before);
     }
 
+    /// <summary>Gives XP for carrying the gem, up to the per-match cap. Does nothing on a client.</summary>
+    public void ServerAddGemHoldXp(int amount)
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient || !LevelingRules.Enabled) return;
+
+        int give = System.Math.Min(amount, LevelingRules.GemHoldXpCap - m_GemHoldXp);
+        if (give <= 0) return;
+
+        m_GemHoldXp += give;
+        ServerAddXp(give);
+    }
+
     public void ServerAddMobKill()
     {
         if (Main.netMode == NetmodeID.MultiplayerClient || !LevelingRules.Enabled) return;
@@ -133,6 +148,7 @@ public class PlayerLevel : ModPlayer
 
         Xp = 0;
         MobKills = 0;
+        m_GemHoldXp = 0;
         Broadcast();
     }
 
@@ -182,8 +198,6 @@ public class PlayerLevel : ModPlayer
         Player.GetDamage(DamageClass.Generic) += LevelingRules.MaxDamageBonus * bonus;
         Player.statLifeMax2 = (int)(Player.statLifeMax2 * (1f + LevelingRules.MaxHealthBonus * bonus));
 
-        // Damage reduction: 0% at level 1 up to the maximum.
-        Player.endurance += LevelingRules.MaxDamageReduction * bonus;
 
         // Mining speed: 80% of normal at level 1, up to +100% on top of that. pickSpeed is a use-time multiplier, so lower is faster.
         float miningSpeed = LevelingRules.BaseMiningSpeed * (1f + LevelingRules.MaxMiningSpeedBonus * bonus);

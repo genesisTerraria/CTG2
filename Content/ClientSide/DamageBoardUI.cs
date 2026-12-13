@@ -54,7 +54,7 @@ public class DamageBoardUI : UIState
         int maxRows = Math.Max(blue.Count, red.Count);
         bool showLevels = LevelingRules.Enabled;
         int panelWidth = Math.Min(showLevels ? 1150 : 850, Main.screenWidth - 80);
-        int barrierHeight = showLevels ? 26 : 0;
+        int barrierHeight = showLevels && LevelingRules.BarrierEnabled ? 26 : 0;
         int panelHeight = headerHeight + (maxRows * rowHeight) + 32 + barrierHeight;  // header + rows + padding
         panelHeight = Math.Min(panelHeight, Main.screenHeight - 40);  // clamp to screen
         int panelX = (Main.screenWidth - panelWidth) / 2;
@@ -138,7 +138,7 @@ public class DamageBoardUI : UIState
             }
         }
 
-        if (showLevels)
+        if (showLevels && LevelingRules.BarrierEnabled)
         {
             int barY = leftPanel.Bottom - 26;
             DrawBarrier(spriteBatch, leftPanel.X + 8, barY, leftPanel.Width - 16, 3, new Color(110, 170, 255));

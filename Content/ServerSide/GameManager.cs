@@ -756,6 +756,16 @@ public class GameManager : ModSystem
             BlueGem.Update(RedGem, RedTeam.Players);
             RedGem.Update(BlueGem, BlueTeam.Players);
 
+            // Beta gamemode: XP for carrying a gem, 10 per second (1 XP every 6 ticks; see LevelingRules.GemHoldXpPerSecond).
+            if (global::CTG2.Content.Leveling.LevelingRules.Enabled && MatchTime % 6 == 0)
+            {
+                foreach (Gem gem in new[] { BlueGem, RedGem })
+                {
+                    if (gem.IsHeld && gem.HeldBy >= 0 && gem.HeldBy < Main.maxPlayers && Main.player[gem.HeldBy].active)
+                        Main.player[gem.HeldBy].GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().ServerAddGemHoldXp(1);
+                }
+            }
+
             // fire works test?
 
             if (BlueGem.IsHeld)
