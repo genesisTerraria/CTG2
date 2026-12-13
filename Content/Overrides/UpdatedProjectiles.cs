@@ -70,7 +70,8 @@ public class ProjectileOverrides : GlobalProjectile
     {
         if (projectile.type == ProjectileID.EmeraldBolt || projectile.type == ModContent.ProjectileType<SpaceSplitterProjectile>()
          || projectile.type == ModContent.ProjectileType<SittingDuckBobber>() || projectile.type == ProjectileID.ThunderSpearShot
-         || projectile.type == ProjectileID.Electrosphere || projectile.type == ProjectileID.ElectrosphereMissile)
+         || projectile.type == ProjectileID.Electrosphere || projectile.type == ProjectileID.ElectrosphereMissile
+         || projectile.type == ProjectileID.ChlorophyteOrb)
         {
             target.noKnockback = true;
 
