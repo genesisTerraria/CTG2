@@ -11,6 +11,7 @@ using CTG2;
 using CTG2.Content.Projectiles;
 using Microsoft.Extensions.Options;
 using CTG2.Content;
+using CTG2.Content.Classes;
 
 
 public class ProjectileOverrides : GlobalProjectile
@@ -550,23 +551,10 @@ public class ModifyHurtModPlayer : ModPlayer
             var attackerPlayer = attacker.GetModPlayer<PlayerManager>();
             if (attackerIsLocal && attackerPlayer.currentClass.Name == "Tiki Priest")
             {
-                foreach (Player player in Main.player)
-                {
-                    if (!player.active || player.dead)
-                        continue;
-                    // ai[0] stores tiki's team
-                    if (player.team != attacker.team)
-                        continue;
+                // Each orb hit fills nature energy and sends a leaf to heal the nearest teammate (if there is one close enough).
+                attacker.GetModPlayer<TikiPlayer>().AddNature(TikiPlayer.NaturePerOrbHit);
 
-                    if (Vector2.Distance(attacker.Center, player.Center) <= 14 * 16) // 14 block radius
-                    {
-                        ModPacket packet = ModContent.GetInstance<CTG2.CTG2>().GetPacket();
-                        packet.Write((byte)CTG2.MessageType.RequestHeal);
-                        packet.Write(player.whoAmI);
-                        packet.Write(7);
-                        packet.Send();
-                    }
-                }
+                TikiLeaf.Spawn(attacker, Player.Center);
             }
             Player.ClearBuff(BuffID.Poisoned);
         }

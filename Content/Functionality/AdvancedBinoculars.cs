@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using System;
 using Terraria.Audio;
 using CTG2.Content.Configs;
+using CTG2.Content.Classes;
 
 
 namespace CTG2.Content.Functionality
@@ -26,6 +27,16 @@ namespace CTG2.Content.Functionality
         {
             Player player = Main.LocalPlayer;
 
+            // A Tiki Priest holding the ability 2 key looks through their totem instead, and the binocular input is ignored meanwhile.
+            if (TikiPlayer.TotemCamera(out Vector2 totemCenter))
+            {
+                state = 0;
+                lerpDurationTicks = 0;
+                recentlyPressed = true;
+                Main.screenPosition = totemCenter - new Vector2(Main.screenWidth, Main.screenHeight) / 2f;
+                return;
+            }
+
             AdvancedBinocularsAI(player);
         }
 
@@ -34,6 +45,13 @@ namespace CTG2.Content.Functionality
         {
             bool pressedOnce = CTG2.AdvancedBinocularsKeybind.JustPressed && !recentlyPressed;
             bool isHoldingKey = CTG2.AdvancedBinocularsKeybind.Current;
+
+            // Right click charges the Tiki Priest's blowgun, so it must not also pull the camera out.
+            if (TikiPlayer.ChargingBreath)
+            {
+                pressedOnce = false;
+                isHoldingKey = false;
+            }
 
             switch (state)
             {

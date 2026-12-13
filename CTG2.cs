@@ -185,7 +185,8 @@ namespace CTG2
         SyncPaladinShield = 143, // client to server to the other clients: a Paladin's shield state (raised, aim, health)
         GrantAvalon = 144,      // client to server to one client: a Paladin's Avalon bolt reached this teammate (byte target)
         SyncTestMode = 145,     // server to all clients: whether /testmode is on
-        PaladinDash = 146       // client to server to the other clients: a Paladin's shield bash dash (active, velocity, position)
+        PaladinDash = 146,      // client to server to the other clients: a Paladin's shield bash dash (active, velocity, position)
+        TikiTotemSpend = 147    // client to server: a Tiki Priest fired a bolt from their totem (npc index, percent of the totem's maximum health it costs, whether it was the spore cloud)
     }
 
     public class CTG2 : Mod
@@ -348,7 +349,7 @@ namespace CTG2
             }
 
             BlessingOfTheDragonsKeybind = KeybindLoader.RegisterKeybind(this, "Omni-DirectionalDash", "LeftShift");
-            AdvancedBinocularsKeybind = KeybindLoader.RegisterKeybind(this, "AdvancedBinoculars", "MouseRight");
+            AdvancedBinocularsKeybind = KeybindLoader.RegisterKeybind(this, "AdvancedBinoculars", "Z");
             Ability1Keybind = KeybindLoader.RegisterKeybind(this, "Ability 1", "R");
             Ability2Keybind = KeybindLoader.RegisterKeybind(this, "Ability 2", "F");
             Ability3Keybind = KeybindLoader.RegisterKeybind(this, "Ability 3", "C");
@@ -912,6 +913,11 @@ namespace CTG2
                             packet.Write(mobSpawner);
                             packet.Send(-1, whoAmI); 
                         }
+                    }
+                    else if (mob.ModNPC is TikiTotem && mobSpawner >= 0 && mobSpawner < Main.maxPlayers)
+                    {
+                        // A Tiki Priest's totem: mobTeam carries the percent of full health it starts with, mobSpawner its owner.
+                        TikiTotem.Claim(mob, mobSpawner, mobTeam);
                     }
 
                     break;
@@ -1888,6 +1894,17 @@ namespace CTG2
                         dashRelay.Send(-1, dashOwner);
                     }
 
+                    break;
+                }
+                case (byte)MessageType.TikiTotemSpend:
+                {
+                    int totemIndex = reader.ReadInt32();
+                    int percent = reader.ReadByte();
+                    bool spore = reader.ReadBoolean();
+                    if (Main.netMode != NetmodeID.Server) break;
+                    if (totemIndex < 0 || totemIndex >= Main.maxNPCs) break;
+
+                    TikiTotem.Spend(Main.npc[totemIndex], whoAmI, percent, spore);
                     break;
                 }
                 case (byte)MessageType.SyncPaladinShield:

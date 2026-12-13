@@ -1,7 +1,7 @@
 {
-  "HealthPoints": 150,
-  "ManaPoints": 1,
-  "BonusDefense": 0,
+  "HealthPoints": 140,
+  "ManaPoints": 4,
+  "BonusDefense": 10,
   "BonusMoveSpeed": 0,
   "BonusRunAcceleration": 0,
   "InventoryItems": [
@@ -526,10 +526,10 @@
       "Modded": false
     },
     {
-      "Name": "Mana Regeneration Band",
-      "Type": 982,
-      "Stack": 1,
-      "Prefix": 76,
+      "Name": "",
+      "Type": 0,
+      "Stack": 0,
+      "Prefix": 0,
       "Slot": 65,
       "Modded": false
     },
