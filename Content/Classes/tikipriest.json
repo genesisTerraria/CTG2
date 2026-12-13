@@ -1,7 +1,7 @@
 {
   "HealthPoints": 140,
   "ManaPoints": 4,
-  "BonusDefense": 10,
+  "BonusDefense": 2,
   "BonusMoveSpeed": 0,
   "BonusRunAcceleration": 0,
   "InventoryItems": [
