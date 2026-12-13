@@ -7,6 +7,7 @@ using Terraria;
 using Terraria.GameContent;
 using Terraria.ModLoader;
 using Terraria.UI;
+using CTG2.Content.Classes;
 
 namespace CTG2.Content.ClientSide;
 
@@ -64,12 +65,30 @@ public class ChargeBowBarSystem : ModSystem
         if (player == null || !player.active || player.dead)
             return true;
 
-        if (!TryGetChargeBowProgress(player, out float progress))
-            return true;
+        int row = 0;
 
-        if (progress <= 0f)
-            return true;
+        if (TryGetChargeBowProgress(player, out float progress) && progress > 0f)
+        {
+            // Subtle pulse on full charge, kept readable.
+            DrawProgressBar(player, progress, row++, new Color(60, 40, 90, 160), new Color(170, 80, 230, 200), new Color(255, 220, 80, 220), 0f);
+        }
 
+        // Tiki Priest: the blowgun's breath (only while some is held) and the nature energy that powers the totem.
+        TikiPlayer tiki = player.GetModPlayer<TikiPlayer>();
+        if (tiki.IsTiki)
+        {
+            if (tiki.Breath > 0)
+                DrawProgressBar(player, tiki.Breath / (float)TikiPlayer.BreathMax, row++, new Color(20, 60, 70, 160), new Color(90, 200, 220, 210), new Color(190, 255, 255, 230), 0f);
+
+            DrawProgressBar(player, tiki.Nature, row++, new Color(20, 60, 25, 160), new Color(70, 190, 80, 210), new Color(170, 255, 120, 230), TikiPlayer.TotemMinNature);
+        }
+
+        return true;
+    }
+
+    // Draws one bar under the player, 'row' bars down, filled to 'progress' (0 to 1); a marker line shows at 'marker' when it is above 0.
+    private static void DrawProgressBar(Player player, float progress, int row, Color backgroundColor, Color fillColor, Color fullColor, float marker)
+    {
         Texture2D front = TextureAssets.Hb1.Value;
         Texture2D back = TextureAssets.Hb2.Value;
 
@@ -105,17 +124,14 @@ public class ChargeBowBarSystem : ModSystem
             y += slotIndex * (front.Height * scale + 1f);
         }
 
-        Color backgroundColor = new Color(60, 40, 90, 160);
-        Color chargeColor;
+        y += row * (front.Height * scale + 1f);
+
+        progress = Utils.Clamp(progress, 0f, 1f);
+        Color color = fillColor;
         if (progress >= 1f)
         {
-            // Subtle pulse on full charge, kept readable.
             float pulse = 0.85f + 0.15f * (float)Math.Sin(Main.GlobalTimeWrappedHourly * 6f);
-            chargeColor = new Color(255, 220, 80, 220) * pulse;
-        }
-        else
-        {
-            chargeColor = new Color(170, 80, 230, 200);
+            color = fullColor * pulse;
         }
 
         Main.spriteBatch.Draw(
@@ -134,7 +150,7 @@ public class ChargeBowBarSystem : ModSystem
             front,
             new Vector2(x, y),
             new Rectangle(0, 0, (int)(front.Width * progress), front.Height),
-            chargeColor,
+            color,
             0f,
             Vector2.Zero,
             scale,
@@ -142,7 +158,20 @@ public class ChargeBowBarSystem : ModSystem
             0f
         );
 
-        return true;
+        if (marker > 0f && marker < 1f)
+        {
+            Main.spriteBatch.Draw(
+                TextureAssets.MagicPixel.Value,
+                new Vector2(x + front.Width * scale * marker, y),
+                new Rectangle(0, 0, 1, 1),
+                Color.White * 0.9f,
+                0f,
+                Vector2.Zero,
+                new Vector2(2f, front.Height * scale),
+                SpriteEffects.None,
+                0f
+            );
+        }
     }
 
     // Reads the active ChargedBowProjectile owned by the player. Returns false when the

@@ -50,11 +50,9 @@ namespace CTG2.Content.Classes
 
     public class TikiTotem : ModNPC
     {
-        private const int AuraRadiusTiles = 14;
-        private const float AuraRadiusPixels = AuraRadiusTiles * 16f;
+        public const int AuraRadiusTiles = 14;
+        public const float AuraRadiusPixels = AuraRadiusTiles * 16f;
         private const float AuraRadiusPixelsSquared = AuraRadiusPixels * AuraRadiusPixels;
-        private const int CircleSegments = 96;
-        private const float CircleLineThickness = 3f;
 
         private float healFrameGap = 120;
         //private int hitCounter = 0;
@@ -63,11 +61,28 @@ namespace CTG2.Content.Classes
         private int totemTeam = 0;
         private int maxHP = 200;
 
-        private float amplitude = 8f; // 1 block = 16 pixels
-        private float period = 120f;   // 2 seconds * 60 ticks
+        /// <summary>Frames between 1 HP of decay: a full totem lasts 200 x 9 = 1800 frames, 30 seconds, and a part-full one proportionally less.</summary>
+        private const int DecayFrames = 9;
 
-        private bool spawnPositionRecorded = false;
-        private Vector2 spawnPosition = Vector2.Zero;
+        // The glow when the owner fires: how many frames are left, which colour, and the last firing counter seen in ai[2].
+        private int flashFrames;
+        private bool flashSpore;
+        private float firingSeen = -1f;
+        private const int FlashDuration = 22;
+
+        private const int PulseEvery = 220;     // frames between the blue pulses
+        private const int PulseLength = 55;
+
+        /// <summary>0 between pulses; swells to 1 and fades back to 0 over a pulse.</summary>
+        private float SpiritPulse
+        {
+            get
+            {
+                float phase = frameCount % PulseEvery;
+                if (phase >= PulseLength) return 0f;
+                return MathF.Sin(phase / PulseLength * MathHelper.Pi);
+            }
+        }
 
         SoundStyle totemCrumble = new SoundStyle("CTG2/Content/Classes/TotemCrumble");
 
@@ -75,6 +90,42 @@ namespace CTG2.Content.Classes
         public override void SetStaticDefaults()
         {
             Main.npcFrameCount[NPC.type] = 1;
+        }
+
+
+        /// <summary>The owner (a player index) of a totem, or -1 for one nobody owns. Stored in ai[1] as owner + 1 so an unset slot reads as nobody.</summary>
+        public static int OwnerOf(NPC npc) => (int)npc.ai[1] - 1;
+
+        /// <summary>Server: marks a freshly spawned totem as <paramref name="owner"/>'s, starting at <paramref name="percent"/> of its full health.</summary>
+        public static void Claim(NPC npc, int owner, int percent)
+        {
+            npc.ai[1] = owner + 1;
+            if (percent > 0 && percent < 100)
+                npc.life = System.Math.Max(1, (int)System.Math.Round(npc.lifeMax * percent / 100f));
+            npc.netUpdate = true;
+        }
+
+        /// <summary>
+        /// Server: a bolt fired from the totem costs this percent of its full health. Only the owner can spend it, and a totem that cannot
+        /// afford the whole bolt is broken by it.
+        /// </summary>
+        public static void Spend(NPC npc, int sender, int percent, bool spore)
+        {
+            if (!npc.active || npc.ModNPC is not TikiTotem || OwnerOf(npc) != sender) return;
+
+            // ai[2] counts the shots (times two, plus one for a spore cloud) so every client can flash the totem when it changes.
+            npc.ai[2] = ((int)npc.ai[2] / 2 + 1) * 2 + (spore ? 1 : 0);
+
+            int cost = (int)System.Math.Round(npc.lifeMax * percent / 100f);
+            if (percent >= 100 || npc.life <= cost)
+            {
+                npc.life = 0;
+                npc.StrikeInstantKill();
+                return;
+            }
+
+            npc.life -= cost;
+            npc.netUpdate = true;
         }
 
 
@@ -149,10 +200,11 @@ namespace CTG2.Content.Classes
 
         public override bool? CanBeHitByItem (Player player, Item item)
         {
-            // int tikiTeam = (int)NPC.ai[0];
+            // Only enemies can hit it: not its owner, not the owner's team, not even with a pickaxe.
+            int tikiTeam = (int)NPC.ai[0];
 
-            // if (player.whoAmI >= 0 && player.whoAmI < Main.maxPlayers && tikiTeam == player.team)
-            //     return false;
+            if (player.whoAmI >= 0 && player.whoAmI < Main.maxPlayers && tikiTeam == player.team)
+                return false;
 
             return true;
         }
@@ -180,38 +232,13 @@ namespace CTG2.Content.Classes
 
         public override void AI()
         {
-            if (frameCount % 8 == 0) NPC.life--;
+            if (frameCount % DecayFrames == 0) NPC.life--;
 
-            float friction = 0f; //update this to change friction
+            // It stays exactly where it was raised.
+            NPC.velocity = Vector2.Zero;
 
-            if (NPC.velocity.X > 0f)
-            {
-                NPC.velocity.X -= friction;
-                if (NPC.velocity.X < 0f)
-                    NPC.velocity.X = 0f;
-            }
-            else if (NPC.velocity.X < 0f)
-            {
-                NPC.velocity.X += friction;
-                if (NPC.velocity.X > 0f)
-                    NPC.velocity.X = 0f;
-            }
-
-            if (!spawnPositionRecorded)
-            {
-                spawnPositionRecorded = true;
-                spawnPosition = NPC.Center;
-                NPC.velocity = Vector2.Zero;
-                NPC.netUpdate = true;
-                firstFrame = frameCount;
-            }
-            else
-            {
-                float omega = 2f * MathF.PI / period;
-
-                float velY = amplitude * omega * (float)Math.Cos((frameCount - firstFrame) * omega);
-                NPC.velocity = new Vector2(0, velY);
-            }
+            TrackFiring();
+            if (!Main.dedServ) SpawnAmbientEffects();
 
             foreach (Player player in Main.player)
             {
@@ -257,52 +284,79 @@ namespace CTG2.Content.Classes
         }
 
 
-        private static void DrawAuraCircle(SpriteBatch spriteBatch, Vector2 center, float radius, Color color)
+        /// <summary>Notices a new shot (the server bumps ai[2]) and starts the flash; the shot's kind picks the colour.</summary>
+        private void TrackFiring()
         {
-            Texture2D pixel = TextureAssets.MagicPixel.Value;
-            Rectangle source = new Rectangle(0, 0, 1, 1);
+            if (flashFrames > 0) flashFrames--;
 
-            for (int i = 0; i < CircleSegments; i++)
+            if (firingSeen < 0f)
             {
-                float startAngle = MathHelper.TwoPi * i / CircleSegments;
-                float endAngle = MathHelper.TwoPi * (i + 1) / CircleSegments;
-
-                Vector2 start = center + startAngle.ToRotationVector2() * radius;
-                Vector2 end = center + endAngle.ToRotationVector2() * radius;
-
-                DrawLine(spriteBatch, pixel, source, start, end, color);
+                firingSeen = NPC.ai[2];   // a totem seen for the first time does not flash for shots already fired
+                return;
             }
+
+            if (NPC.ai[2] == firingSeen) return;
+
+            firingSeen = NPC.ai[2];
+            flashFrames = FlashDuration;
+            flashSpore = (int)NPC.ai[2] % 2 == 1;
+
+            if (Main.dedServ) return;
+
+            for (int i = 0; i < 16; i++)
+            {
+                Vector2 velocity = Main.rand.NextVector2CircularEdge(1f, 1f) * Main.rand.NextFloat(2f, 5f);
+                Dust dust = Dust.NewDustPerfect(NPC.Center, flashSpore ? DustID.GemSapphire : DustID.GemEmerald, velocity, 100, default, 1.5f);
+                dust.noGravity = true;
+            }
+
+            Lighting.AddLight(NPC.Center, flashSpore ? new Vector3(0.3f, 0.6f, 1.2f) : new Vector3(0.3f, 1.2f, 0.5f));
         }
 
-
-        private static void DrawLine(SpriteBatch spriteBatch, Texture2D pixel, Rectangle source, Vector2 start, Vector2 end, Color color)
+        /// <summary>Motes of green light rising out of the ground at the edge of the aura, and a few drifting up the totem.</summary>
+        private void SpawnAmbientEffects()
         {
-            Vector2 edge = end - start;
-            float length = edge.Length();
+            if (frameCount % 5 == 0 && ModContent.GetInstance<CTG2Config>().EnabledTikiTotemRangeRing)
+            {
+                float angle = Main.rand.NextFloat(MathHelper.TwoPi);
+                float radius = AuraRadiusPixels * Main.rand.NextFloat(0.55f, 1f);
+                Dust mote = Dust.NewDustPerfect(NPC.Center + angle.ToRotationVector2() * radius, DustID.GemEmerald, new Vector2(0f, -Main.rand.NextFloat(0.3f, 0.9f)), 150, default, Main.rand.NextFloat(0.7f, 1.1f));
+                mote.noGravity = true;
+                mote.fadeIn = 0.6f;
+            }
 
-            if (length <= 0f)
-                return;
+            if (frameCount % PulseEvery == 0)
+            {
+                for (int i = 0; i < 8; i++)
+                {
+                    Dust wisp = Dust.NewDustPerfect(NPC.Center + new Vector2(Main.rand.NextFloat(-8f, 8f), Main.rand.NextFloat(-16f, 14f)), DustID.GemSapphire, new Vector2(Main.rand.NextFloat(-0.3f, 0.3f), -Main.rand.NextFloat(0.6f, 1.4f)), 120, default, 1.1f);
+                    wisp.noGravity = true;
+                }
+            }
 
-            spriteBatch.Draw(
-                pixel,
-                start,
-                source,
-                color,
-                edge.ToRotation(),
-                new Vector2(0f, 0.5f),
-                new Vector2(length, CircleLineThickness),
-                SpriteEffects.None,
-                0f
-            );
+            if (frameCount % 9 == 0)
+            {
+                Dust spark = Dust.NewDustPerfect(NPC.Center + new Vector2(Main.rand.NextFloat(-9f, 9f), 12f), DustID.GemEmerald, new Vector2(0f, -0.8f), 120, default, 0.9f);
+                spark.noGravity = true;
+            }
+
+            Lighting.AddLight(NPC.Center, 0.12f, 0.5f, 0.2f);
         }
 
 
         public override void PostDraw(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
         {
             if (ModContent.GetInstance<CTG2Config>().EnabledTikiTotemRangeRing)
+                TotemFx.DrawAura(spriteBatch, NPC.Center - screenPos, AuraRadiusPixels, frameCount);
+
+            TotemFx.DrawGlow(spriteBatch, NPC.Center - screenPos, 46f + 4f * MathF.Sin(frameCount * 0.05f), new Color(60, 255, 120, 0) * 0.35f);
+
+            if (flashFrames > 0)
             {
-                Vector2 auraCenter = NPC.Center - screenPos;
-                DrawAuraCircle(spriteBatch, auraCenter, AuraRadiusPixels, new Color(90, 255, 140) * 0.65f);
+                float t = flashFrames / (float)FlashDuration;
+                Color flash = flashSpore ? new Color(70, 170, 255, 0) : new Color(90, 255, 130, 0);
+                TotemFx.DrawGlow(spriteBatch, NPC.Center - screenPos, 40f + 90f * (1f - t), flash * (0.9f * t));
+                TotemFx.DrawGlow(spriteBatch, NPC.Center - screenPos, 26f + 30f * (1f - t), Color.White with { A = 0 } * (0.5f * t));
             }
 
             Texture2D texture = TextureAssets.Npc[NPC.type].Value;
@@ -352,6 +406,15 @@ namespace CTG2.Content.Classes
                 SpriteEffects.None,
                 0f
             );
+
+            // Every few seconds it pulses blue, like something not quite of this world: the sprite lights up and a pale ring swells out of it.
+            float pulse = SpiritPulse;
+            if (pulse > 0f)
+            {
+                Color spirit = new Color(90, 170, 255, 0);
+                spriteBatch.Draw(texture, drawPosition, frame, spirit * (0.75f * pulse), NPC.rotation, origin, NPC.scale * (1f + 0.06f * pulse), SpriteEffects.None, 0f);
+                TotemFx.DrawGlow(spriteBatch, NPC.Center - screenPos, 34f + 40f * (1f - pulse), spirit * (0.5f * pulse));
+            }
 
             // if (hitCounter > 0 && hitCounter < pulseTime) hitCounter++;
             // else if (hitCounter >= pulseTime) hitCounter = 0;

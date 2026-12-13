@@ -54,7 +54,8 @@ public class DamageBoardUI : UIState
         int maxRows = Math.Max(blue.Count, red.Count);
         bool showLevels = LevelingRules.Enabled;
         int panelWidth = Math.Min(showLevels ? 1150 : 850, Main.screenWidth - 80);
-        int panelHeight = headerHeight + (maxRows * rowHeight) + 32;  // header + rows + padding
+        int barrierHeight = showLevels ? 26 : 0;
+        int panelHeight = headerHeight + (maxRows * rowHeight) + 32 + barrierHeight;  // header + rows + padding
         panelHeight = Math.Min(panelHeight, Main.screenHeight - 40);  // clamp to screen
         int panelX = (Main.screenWidth - panelWidth) / 2;
         int panelY = (Main.screenHeight - panelHeight) / 2;
@@ -102,6 +103,9 @@ public class DamageBoardUI : UIState
         int blueExtraX = leftPanel.Right - 395, redExtraX = rightPanel.Right - 395;
         if (showLevels && localTeam == 3) DrawExtraHeader(spriteBatch, blueExtraX, headerTop + 4);
         if (showLevels && localTeam == 1) DrawExtraHeader(spriteBatch, redExtraX, headerTop + 4);
+        // The enemy team shows only its levels.
+        if (showLevels && localTeam != 3) Utils.DrawBorderString(spriteBatch, "Lv", new Vector2(blueExtraX, headerTop + 4), Color.White, 0.95f);
+        if (showLevels && localTeam != 1) Utils.DrawBorderString(spriteBatch, "Lv", new Vector2(redExtraX, headerTop + 4), Color.White, 0.95f);
 
         Utils.DrawBorderString(spriteBatch, "Blue Team", new Vector2(leftNameX + 1, headerTop + 4), Color.White, 0.95f);
         Utils.DrawBorderString(spriteBatch, "Dealt", new Vector2(leftDamageX, headerTop + 4), Color.White, 0.95f);
@@ -124,14 +128,21 @@ public class DamageBoardUI : UIState
             {
                 bool isLocalBlue = string.Equals(blue[i].Name, Main.LocalPlayer.name, StringComparison.OrdinalIgnoreCase);
                 DrawRow(spriteBatch, font, leftNameX, leftDamageX, leftDamageTakenX, leftKDX, rowY, i + 1, blue[i], new Color(50, 150, 255), isLocalBlue);
-                if (showLevels && localTeam == 3) DrawExtra(spriteBatch, blueExtraX, rowY, blue[i]);
+                if (showLevels) DrawExtra(spriteBatch, blueExtraX, rowY, blue[i], localTeam == 3);
             }
             if (i < red.Count)
             {
                 bool isLocalRed = string.Equals(red[i].Name, Main.LocalPlayer.name, StringComparison.OrdinalIgnoreCase);
                 DrawRow(spriteBatch, font, rightNameX, rightDamageX, rightDamageTakenX, rightKDX, rowY, i + 1, red[i], new Color(220, 50, 50), isLocalRed);
-                if (showLevels && localTeam == 1) DrawExtra(spriteBatch, redExtraX, rowY, red[i]);
+                if (showLevels) DrawExtra(spriteBatch, redExtraX, rowY, red[i], localTeam == 1);
             }
+        }
+
+        if (showLevels)
+        {
+            int barY = leftPanel.Bottom - 26;
+            DrawBarrier(spriteBatch, leftPanel.X + 8, barY, leftPanel.Width - 16, 3, new Color(110, 170, 255));
+            DrawBarrier(spriteBatch, rightPanel.X + 8, barY, rightPanel.Width - 16, 1, new Color(255, 110, 100));
         }
     }
 
@@ -143,15 +154,34 @@ public class DamageBoardUI : UIState
     }
 
     /// <summary>Level, total XP and mob kills for a teammate, found by name.</summary>
-    private static void DrawExtra(SpriteBatch spriteBatch, int x, int y, DamageBoardData.DamageBoardEntry entry)
+    private static void DrawExtra(SpriteBatch spriteBatch, int x, int y, DamageBoardData.DamageBoardEntry entry, bool ownTeam)
     {
         Player player = Main.player.FirstOrDefault(p => p.active && string.Equals(p.name, entry.Name, StringComparison.OrdinalIgnoreCase));
         if (player == null) return;
 
         PlayerLevel level = player.GetModPlayer<PlayerLevel>();
         Utils.DrawBorderString(spriteBatch, $"{level.Level}", new Vector2(x, y), Color.White, 0.85f);
+        if (!ownTeam) return;
         Utils.DrawBorderString(spriteBatch, $"{level.Xp}", new Vector2(x + 50, y), Color.White, 0.85f);
         Utils.DrawBorderString(spriteBatch, $"{level.MobKills}", new Vector2(x + 150, y), Color.White, 0.85f);
+    }
+
+    /// <summary>A team's gem barrier health as a bar with the numbers; "Down" once it has fallen.</summary>
+    private static void DrawBarrier(SpriteBatch spriteBatch, int x, int y, int width, int team, Color color)
+    {
+        Texture2D pixel = TextureAssets.MagicPixel.Value;
+        int type = ModContent.NPCType<GemBarrier>();
+        NPC barrier = Main.npc.FirstOrDefault(n => n.active && n.type == type && (int)n.ai[0] == team);
+        bool up = barrier != null && barrier.life > 0;
+        float fraction = up ? barrier.life / (float)barrier.lifeMax : 0f;
+
+        string label = up ? $"Barrier {barrier.life}/{barrier.lifeMax}" : "Barrier down";
+        Utils.DrawBorderString(spriteBatch, label, new Vector2(x, y), up ? Color.White : Color.Gray, 0.8f);
+
+        int barX = x + 190, barW = Math.Max(20, width - 190);
+        spriteBatch.Draw(pixel, new Rectangle(barX, y + 4, barW, 10), Color.Black * 0.6f);
+        spriteBatch.Draw(pixel, new Rectangle(barX, y + 4, (int)(barW * fraction), 10), color);
+        DrawBorder(spriteBatch, pixel, new Rectangle(barX, y + 4, barW, 10), Color.White * 0.4f, 1);
     }
 
     private static void DrawRow(SpriteBatch spriteBatch, DynamicSpriteFont font, int nameX, int damageX, int damageTakenX, int kdX, int y, int rank, DamageBoardData.DamageBoardEntry entry, Color accent, bool isLocal)

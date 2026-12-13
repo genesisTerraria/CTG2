@@ -30,7 +30,6 @@ namespace CTG2.Content.Items.ModifiedWeps
         public long umbrellaLastUsedCounter;
         public long splitterLastUsedCounter;
         public long blowgunLastUsedCounter;
-        public long orbLastUsedCounter;
         public long particleLastUsedCounter;
     }
 
@@ -72,8 +71,6 @@ namespace CTG2.Content.Items.ModifiedWeps
 
         private uint blowgunDelay = 49;
 
-        private uint orbDelay = 49;
-
         private uint thunderZapperDelay = 60;
         private uint thunderZapperLastUsedCounter = 0;
 
@@ -96,7 +93,6 @@ namespace CTG2.Content.Items.ModifiedWeps
         bool playedAnchorSound = true;
         bool playedUmbrellaSound = true;
         bool playedSplitterSound = true;
-        bool playedOrbSound = true;
 
         public override bool InstancePerEntity => true;
 
@@ -130,16 +126,17 @@ namespace CTG2.Content.Items.ModifiedWeps
                     item.shootSpeed = 17f;
                     item.useAmmo = AmmoID.None;
                     item.autoReuse = false;
-                    item.damage = 34;
+                    item.damage = 28;
                     item.crit = 0;
                     break;
                 case ItemID.StaffofEarth: // Tiki Priest: Staff of Earth
                     item.useTime = 20;
                     item.useAnimation = 20;
-                    item.mana = 0;
+                    item.mana = 4;
                     item.shootSpeed = 10f;
                     item.autoReuse = false;
-                    item.damage = 28;
+                    item.damage = 18;
+                    item.knockBack = 0f;
                     item.crit = 0;
                     item.shoot = ProjectileID.ChlorophyteOrb;
                     item.scale = 0;
@@ -586,24 +583,9 @@ namespace CTG2.Content.Items.ModifiedWeps
             }
             else if (item.type == ItemID.Blowgun)
             {
-                if (Main.GameUpdateCount - mPlayer.blowgunLastUsedCounter >= blowgunDelay)
+                if (Main.GameUpdateCount - mPlayer.blowgunLastUsedCounter >= blowgunDelay * (player.HasBuff(ModContent.BuffType<global::CTG2.Content.Buffs.WildDrums>()) ? global::CTG2.Content.Classes.TikiPlayer.DrumsUseTimeFactor : 1f))
                 {
                     mPlayer.blowgunLastUsedCounter = Main.GameUpdateCount;
-                    mPlayer.orbLastUsedCounter = Main.GameUpdateCount;
-
-                    return true;
-                }
-                else
-                    return false;
-            }
-            else if (item.type == 1296)
-            {
-                if (Main.GameUpdateCount - mPlayer.orbLastUsedCounter >= orbDelay)
-                {
-                    mPlayer.blowgunLastUsedCounter = Main.GameUpdateCount;
-                    mPlayer.orbLastUsedCounter = Main.GameUpdateCount;
-
-                    playedOrbSound = false;
 
                     return true;
                 }
@@ -780,11 +762,6 @@ namespace CTG2.Content.Items.ModifiedWeps
                 playedSplitterSound = true;
             }
 
-            if (Main.GameUpdateCount - mPlayer.orbLastUsedCounter >= orbDelay && !playedOrbSound)
-            {
-                SoundEngine.PlaySound(SoundID.MaxMana.WithVolumeScale(Main.soundVolume * 2f), player.Center);
-                playedOrbSound = true;
-            }
         }
     }
 }

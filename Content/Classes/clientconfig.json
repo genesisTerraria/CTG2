@@ -241,12 +241,12 @@
       "description": "The sole survivor of their guild, this little fellow is a master at archery, able to quickly manuever around their opponents.",
       "inventory": "tikipriest",
       "icon": 1159,
-      "ability-cooldown": 20,
-      "ability-2-cooldown": -1,
+      "ability-cooldown": 15,
+      "ability-2-cooldown": 0,
       "ability-3-cooldown": -1,
       "health-from-kills": 0,
       "respawn-time": 9,
-      "buffs": [6, 107, 158],
+      "buffs": [107, 158],
       "ability-id": 14,
       "upgrades": [
 

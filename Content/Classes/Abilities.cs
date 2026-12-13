@@ -1192,25 +1192,6 @@ namespace CTG2.Content
         }
 
 
-        private void TikiPriestOnUse()
-        {
-            var mod1 = ModContent.GetInstance<CTG2>();
-            ModPacket packet1 = mod1.GetPacket();
-            packet1.Write((byte)MessageType.RequestSpawnNpc);
-            packet1.Write((int)Player.Center.X);
-            packet1.Write((int)Player.Center.Y);
-            packet1.Write(ModContent.NPCType<TikiTotem>());
-            packet1.Write(Player.team);
-            packet1.Write(-1);
-            packet1.Write(-1);
-            packet1.Send();
-
-            SoundEngine.PlaySound(SoundID.DD2_DefenseTowerSpawn.WithVolumeScale(Main.soundVolume * 2f), Player.Center);
-
-            playedSound = false;
-        }
-
-
         private void TreeOnUse() //not done
         {
             for (int i = 0; i < 3; i++)
@@ -1671,9 +1652,9 @@ namespace CTG2.Content
 
                         break;
 
-                    case 14: //not finished
-                        SetCooldown(27);
-                        TikiPriestOnUse();
+                    case 14:
+                        SetCooldown(15);
+                        Player.GetModPlayer<TikiPlayer>().CastDrums();
 
                         break;
 
@@ -1741,6 +1722,10 @@ namespace CTG2.Content
                     case 10:
                         SetCooldown2(12);
                         MinerOnUse2();
+                        break;
+                    case 14:
+                        // The totem has no cooldown of its own: nature energy gates it (and holding the key controls the one that is up).
+                        Player.GetModPlayer<TikiPlayer>().TrySpawnTotem();
                         break;
                     case 15:
                         SetCooldown2(10);

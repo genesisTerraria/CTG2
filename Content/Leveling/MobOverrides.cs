@@ -82,8 +82,8 @@ public class BetaMobGlobal : GlobalNPC
         npc.damage = npc.type == BetaMobStats.RammerType ? BetaMobStats.RammerDamage : BetaMobStats.Damage;
         npc.value = 0f;
 
-        // Immune to every buff and debuff (poison, fire, slow and the rest).
-        for (int i = 0; i < npc.buffImmune.Length; i++) npc.buffImmune[i] = true;
+        // Immune to every buff, but not to debuffs (poison, fire, slow and the rest do work on them).
+        for (int i = 0; i < npc.buffImmune.Length; i++) npc.buffImmune[i] = !Main.debuff[i];
     }
 
     /// <summary>

@@ -277,6 +277,8 @@ Projectiles: {
 	VerdictSpear.DisplayName: Verdict Spear
 	AvalonBolt.DisplayName: Avalon Bolt
 	PaladinBashHit.DisplayName: Paladin Bash Hit
+	TikiBolt.DisplayName: Tiki Bolt
+	TikiLeaf.DisplayName: Tiki Leaf
 }
 
 Tiles: {
@@ -288,6 +290,16 @@ Buffs: {
 	Wellspring: {
 		DisplayName: Holy Mending
 		Description: Health is flowing back to you
+	}
+
+	WildDrums: {
+		DisplayName: Jungle Drums
+		Description: Faster movement, faster weapons and faster mana regeneration
+	}
+
+	Wildvenom: {
+		DisplayName: Jungle Venom
+		Description: Losing health to the Tiki Priest's poison
 	}
 
 	WardOfAvalon: {
