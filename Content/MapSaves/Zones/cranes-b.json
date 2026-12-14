@@ -1,0 +1,7 @@
+{
+  "courtyard-blue": { "x": 38, "y": 0, "width": 64, "height": 41 },
+  "courtyard-red": { "x": 232, "y": 0, "width": 64, "height": 41 },
+  "mid-blue": { "x": 117, "y": 9, "width": 48, "height": 35 },
+  "mid-red": { "x": 169, "y": 9, "width": 48, "height": 35 },
+  "mid-altar": { "x": 160, "y": 1, "width": 14, "height": 6 }
+}

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using ReLogic.Content;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
@@ -114,8 +115,14 @@ public class AltarSystem : ModSystem
         MapZones zones = LevelingRules.Enabled ? BetaZones.For(GameInfo.mapName) : null;
         if (zones?.MidAltar == null || !zones.MidAltar.IsValid) return;
 
+        AdvanceCore();
+        // The altar lights up its surroundings, blue on its left half and red on its right to match its colours.
+        Vector2 lightCentre = zones.MidAltar.Pixels.Center.ToVector2();
+        Lighting.AddLight(lightCentre + new Vector2(-14f, 0f), 0.25f, 0.4f, 0.85f);
+        Lighting.AddLight(lightCentre + new Vector2(14f, 0f), 0.85f, 0.3f, 0.25f);
+
         // Purple dust rises from both sides of the altar's centre line in mirrored pairs, so the marker is symmetrical.
-        Rectangle area = ExposedAir(zones.MidAltar);
+        Rectangle area = zones.MidAltar.Pixels;
         if (Main.GameUpdateCount % 8 == 0)
         {
             float centerX = area.Center.X;
@@ -129,18 +136,11 @@ public class AltarSystem : ModSystem
         }
     }
 
-    // Both the altar marker and the cash-in bar sit in the world, so they are drawn in the game-scale layer (which applies the camera
-    // zoom); the old interface-layer drawing ignored the zoom and landed in the wrong place.
+    // The cash-in bar sits above the player in the world, so it is drawn in the game-scale layer (which applies the camera zoom).
     public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
     {
         int index = layers.FindIndex(layer => layer.Name == "Vanilla: Mouse Text");
         if (index < 0) return;
-
-        layers.Insert(index, new LegacyGameInterfaceLayer("CTG2: Altar Marker", () =>
-        {
-            if (!Main.gameMenu && LevelingRules.Enabled) DrawFloatingMarker(Main.spriteBatch);
-            return true;
-        }, InterfaceScaleType.Game));
 
         layers.Insert(index, new LegacyGameInterfaceLayer("CTG2: Cash-in Bar", () =>
         {
@@ -149,86 +149,59 @@ public class AltarSystem : ModSystem
         }, InterfaceScaleType.UI));
     }
 
-    /// <summary>
-    /// The part of the altar rectangle that is open air: the block of full-width rows with no tile in them, counted up from the lowest such
-    /// row (what a player standing at the altar can see). Falls back to the whole rectangle if there is none.
-    /// </summary>
-    static Rectangle ExposedAir(ZoneRect zone)
+    /// <summary>The altar's picture is drawn right after the tiles, so it sits behind the players, NPCs and projectiles.</summary>
+    public override void PostDrawTiles()
     {
-        Rectangle tiles = zone.Tiles;
-        bool RowIsAir(int y)
-        {
-            for (int x = tiles.Left; x < tiles.Right; x++)
-            {
-                if (!WorldGen.InWorld(x, y, 2) || Main.tile[x, y].HasTile) return false;
-            }
+        if (Main.dedServ || Main.gameMenu || !LevelingRules.Enabled) return;
 
-            return true;
-        }
+        SpriteBatch spriteBatch = Main.spriteBatch;
+        spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullCounterClockwise, null, Main.GameViewMatrix.TransformationMatrix);
+        DrawFloatingMarker(spriteBatch);
+        spriteBatch.End();
+    }
 
-        int bottom = tiles.Bottom - 1;
-        while (bottom >= tiles.Top && !RowIsAir(bottom)) bottom--;
-        if (bottom < tiles.Top) return zone.Pixels;
+    // The altar's picture: 96 frames (64x64) stacked in a strip, two columns wide. The left column pulses; the right is the held-bright
+    // version shown while the local player is cashing in. One loop is about 16 seconds (one frame every 10 ticks): the swirl laps every 32 frames and the light bars every 96.
+    const int CoreFrames = 96;
+    const int CoreSize = 64;
+    const float CoreTicksPerFrame = 10f;      // about 6 frames a second: a chunky furniture-style animation, not a smooth one
+    const int ArtTop = 2;                     // the rows of the 64x64 frame that actually hold the picture (the rest is empty margin)
+    const int ArtBottom = 61;
+    static float s_CorePhase;
+    static Asset<Texture2D> s_CoreTexture;
 
-        int top = bottom;
-        while (top - 1 >= tiles.Top && RowIsAir(top - 1)) top--;
-
-        return new Rectangle(tiles.X * 16, top * 16, tiles.Width * 16, (bottom - top + 1) * 16);
+    /// <summary>The local player's cash-in progress speeds the swirl up (and holds the bright version) while they are cashing in.</summary>
+    static void AdvanceCore()
+    {
+        float speed = LocalProgress >= 0f ? 1f + 2f * Math.Clamp(LocalProgress, 0f, 1f) : 1f;
+        s_CorePhase = (s_CorePhase + speed / CoreTicksPerFrame) % CoreFrames;
     }
 
     /// <summary>
-    /// Three floating diamonds (a big one flanked by two small) over the mid altar, a pulsing glow strip on top of the altar, and a fading
-    /// beam of light joining them. Mirror-symmetrical about the altar's centre line.
+    /// The mid altar's sprite: a crystal in a dark spiral with four light bars. It sits in the middle of the altar zone; when the zone says the altar is grounded it stands on the zone's bottom edge instead. It does not move.
     /// </summary>
     static void DrawFloatingMarker(SpriteBatch spriteBatch)
     {
         MapZones zones = BetaZones.For(GameInfo.mapName);
         if (zones?.MidAltar == null || !zones.MidAltar.IsValid) return;
 
-        Rectangle area = ExposedAir(zones.MidAltar);
-        float time = Main.GlobalTimeWrappedHourly;
-        float bob = (float)Math.Sin(time * 2f) * 5f;
-        float pulse = 0.8f + 0.2f * (float)Math.Sin(time * 4f);
-        Texture2D pixel = TextureAssets.MagicPixel.Value;
-        var violet = new Color(190, 110, 255);
-        var pale = new Color(235, 210, 255);
+        s_CoreTexture ??= ModContent.Request<Texture2D>("CTG2/Content/Leveling/AltarCore");
+        if (!s_CoreTexture.IsLoaded) return;
 
-        // Sizes are screen-pixel sizes whatever the pixel texture's own size is.
-        void Fill(Vector2 topLeft, float width, float height, Color color) =>
-            spriteBatch.Draw(pixel, topLeft.Floor(), null, color, 0f, Vector2.Zero, new Vector2(width / pixel.Width, height / pixel.Height), SpriteEffects.None, 0f);
+        // The sprite stays where the zone is drawn on the map, with no search for open air: centred in the zone, or standing on its bottom edge
+        // when the zone says the altar is grounded.
+        Rectangle area = zones.MidAltar.Pixels;
+        float frameTop = zones.AltarGrounded
+            ? area.Bottom - ArtBottom
+            : area.Center.Y - (ArtTop + ArtBottom) / 2f;
 
-        void Diamond(Vector2 at, float size, Color color) =>
-            spriteBatch.Draw(pixel, at.Floor(), null, color, MathHelper.PiOver4, pixel.Size() / 2f, new Vector2(size / pixel.Width, size / pixel.Height), SpriteEffects.None, 0f);
-
-        // The crystals hang in the middle of the open air; the glow strip lies along the bottom of it and the beam joins them.
-        Vector2 center = new Vector2(area.Center.X, area.Center.Y + bob) - Main.screenPosition;
-        float altarTop = area.Bottom - Main.screenPosition.Y;
-        float centerX = area.Center.X - Main.screenPosition.X;
-
-        // Glow strip across the top of the altar.
-        Fill(new Vector2(area.X - Main.screenPosition.X, altarTop - 2f), area.Width, 3f, violet * 0.6f * pulse);
-        Fill(new Vector2(area.X - Main.screenPosition.X + area.Width * 0.25f, altarTop - 4f), area.Width * 0.5f, 2f, pale * 0.5f * pulse);
-
-        // Beam of light from the crystals down to the altar, fading as it goes.
-        float beamTop = center.Y + 8f;
-        int steps = Math.Max(1, (int)((altarTop - beamTop) / 2f));
-        for (int i = 0; i < steps; i++)
-        {
-            float t = i / (float)steps;
-            float width = MathHelper.Lerp(2f, 10f, t);
-            Fill(new Vector2(centerX - width / 2f, beamTop + i * 2f), width, 2f, violet * (0.35f * (1f - t * 0.5f)) * pulse);
-        }
-
-        // The crystals.
-        Diamond(center, 20f, violet * 0.35f * pulse);
-        Diamond(center, 12f, violet * pulse);
-        Diamond(center, 6f, pale);
-        foreach (float side in new[] { -1f, 1f })
-        {
-            Vector2 satellite = center + new Vector2(side * 30f, 4f - bob * 0.5f);
-            Diamond(satellite, 6f, violet * pulse);
-            Diamond(satellite, 3f, pale);
-        }
+        Vector2 centre = new Vector2(area.Center.X, frameTop + CoreSize / 2f);
+        var source = new Rectangle(LocalProgress >= 0f ? CoreSize : 0, (int)s_CorePhase % CoreFrames * CoreSize, CoreSize, CoreSize);
+        Vector2 position = (centre - Main.screenPosition - new Vector2(CoreSize / 2f)).Floor();
+        // Not full brightness: mostly lit (so it still stands out as the objective) but very slightly dimmed and following the world's light.
+        Color light = Color.Lerp(Lighting.GetColor((int)(centre.X / 16f), (int)(centre.Y / 16f)), Color.White, 0.75f);
+        var tint = new Color((int)(light.R * 0.95f), (int)(light.G * 0.95f), (int)(light.B * 0.95f), 255);
+        spriteBatch.Draw(s_CoreTexture.Value, position, source, tint);
     }
 
     /// <summary>The cash-in bar, drawn like the jetpack fuel bar (the same health-bar textures) but above the player's head.</summary>

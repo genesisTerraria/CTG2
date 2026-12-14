@@ -29,10 +29,13 @@ public class MapZones
     [JsonPropertyName("mid-blue")] public ZoneRect MidBlue { get; set; }
     [JsonPropertyName("mid-red")] public ZoneRect MidRed { get; set; }
     [JsonPropertyName("mid-altar")] public ZoneRect MidAltar { get; set; }
+
+    /// <summary>True when the mid altar stands on the ground (its sprite rests on it); false means it hangs in the air and bobs.</summary>
+    [JsonPropertyName("altar-grounded")] public bool AltarGrounded { get; set; }
 }
 
 /// <summary>
-/// Reads the zones of a map from its own file, Content/MapSaves/Zones/&lt;mapname&gt;.json (see _template.json there). Coordinates in the
+/// Reads the zones of a map from its own file, Content/MapSaves/Zones/&lt;mapname&gt;-b.json (see _template.json there). Coordinates in the
 /// file are relative to the map's top-left corner and are converted to world tiles here using the map-paste point.
 /// </summary>
 public static class BetaZones
@@ -56,7 +59,7 @@ public static class BetaZones
     static MapZones Load(string key)
     {
         var mod = ModContent.GetInstance<CTG2>();
-        string path = $"Content/MapSaves/Zones/{key}.json";
+        string path = $"Content/MapSaves/Zones/{key}-b.json";   // zones belong to the beta's -b map
         if (!mod.FileExists(path)) return null;
 
         try

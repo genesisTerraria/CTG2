@@ -342,6 +342,8 @@ public class GameManager : ModSystem
 
         }
 
+        GameMap.UseBetaMaps = betaConfig;   // the beta plays each map's -b version
+
         if (isMapPicked)
         {            
             PreloadLava();

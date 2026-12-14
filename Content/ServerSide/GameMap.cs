@@ -70,54 +70,70 @@ public class GameMap
 
     public static Dictionary<MapTypes, List<List<MapData>>> PreloadedMaps = new();
 
+    /// <summary>The "-b" versions of maps (Content/MapSaves/&lt;name&gt;-b.json), used instead of the normal ones while <see cref="UseBetaMaps"/> is on. A map with no -b file uses its normal version.</summary>
+    public static Dictionary<MapTypes, List<List<MapData>>> PreloadedBetaMaps = new();
+
+    /// <summary>Set by the match before it loads a map: true picks each map's -b version where there is one.</summary>
+    public static bool UseBetaMaps;
+
+    static List<List<MapData>> ReadMapFile(string path)
+    {
+        var mod = ModContent.GetInstance<CTG2>();
+        using (var stream = mod.GetFileStream(path))
+        using (var fileReader = new StreamReader(stream))
+        {
+            try
+            {
+                return JsonSerializer.Deserialize<List<List<MapData>>>(fileReader.ReadToEnd());
+            }
+            catch
+            {
+                Main.NewText($"Failed to load or parse map file {path}.", Microsoft.Xna.Framework.Color.Red);
+                return null;
+            }
+        }
+    }
+
     public static void PreloadAllMaps()
     {
+        var mod = ModContent.GetInstance<CTG2>();
         foreach (MapTypes mapType in Enum.GetValues(typeof(MapTypes)))
         {
             string fileName = mapType.ToString().ToLower();
-            var mod = ModContent.GetInstance<CTG2>();
-            using (var stream = mod.GetFileStream($"Content/MapSaves/{fileName}.json"))
-            using (var fileReader = new StreamReader(stream))
+
+            var mapData = ReadMapFile($"Content/MapSaves/{fileName}.json");
+            if (mapData != null)
+                PreloadedMaps[mapType] = mapData;
+
+            string betaPath = $"Content/MapSaves/{fileName}-b.json";
+            if (mod.FileExists(betaPath))
             {
-                var jsonData = fileReader.ReadToEnd();
-                try
-                {
-                    var mapData = JsonSerializer.Deserialize<List<List<MapData>>>(jsonData);
-                    PreloadedMaps[mapType] = mapData;
-                }
-                catch
-                {
-                    Main.NewText($"Failed to preload map {fileName}.", Microsoft.Xna.Framework.Color.Red);
-                }
+                var betaData = ReadMapFile(betaPath);
+                if (betaData != null)
+                    PreloadedBetaMaps[mapType] = betaData;
             }
         }
     }
 
     public List<List<MapData>> GetMap(MapTypes map)
     {
-        if (PreloadedMaps.TryGetValue(map, out var cached))
-        {
-            return cached;
-        }
-            
-        string fileName = map.ToString().ToLower();
         var mod = ModContent.GetInstance<CTG2>();
+        string fileName = map.ToString().ToLower();
 
-        using (var stream = mod.GetFileStream($"Content/MapSaves/{fileName}.json"))
-        using (var fileReader = new StreamReader(stream))
+        if (UseBetaMaps)
         {
-            var jsonData = fileReader.ReadToEnd();
-            try
-            {
-                var mapData = JsonSerializer.Deserialize<List<List<MapData>>>(jsonData);
-                return mapData;
-            }
-            catch
-            {
-                Main.NewText("Failed to load or parse map file.", Microsoft.Xna.Framework.Color.Red);
-                return null;
-            }
+            if (PreloadedBetaMaps.TryGetValue(map, out var cachedBeta))
+                return cachedBeta;
+
+            string betaPath = $"Content/MapSaves/{fileName}-b.json";
+            if (mod.FileExists(betaPath))
+                return ReadMapFile(betaPath);
         }
+
+        if (PreloadedMaps.TryGetValue(map, out var cached))
+            return cached;
+
+        return ReadMapFile($"Content/MapSaves/{fileName}.json");
     }
 
     public void LoadMap(MapTypes mapPick)
