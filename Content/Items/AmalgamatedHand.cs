@@ -451,6 +451,7 @@ namespace CTG2.Content.Items {
 
 			if (CurrentAIState == AIState.Spinning) {
 				modifiers.SourceDamage *= 0.5f;
+				modifiers.Knockback *= 0f; // no knockback while spinning
 			}
 		}
 

@@ -28,16 +28,7 @@ namespace CTG2.Content.Classes
                 {
                     if (npc.type == ModContent.NPCType<TikiTotem>())
                     {
-                        SoundEngine.PlaySound(totemCrumble.WithVolumeScale(Main.soundVolume * 3f), npc.Center);
-
-                        int tikiTeam = (int)npc.ai[0];
-
-                        if (tikiTeam == 1)
-                            for (int i = 0; i < 5; i++)
-                                Dust.NewDust(npc.position, npc.width, npc.height, 90);
-                        else if (tikiTeam == 3)
-                            for (int i = 0; i < 5; i++)
-                                Dust.NewDust(npc.position, npc.width, npc.height, 88);
+                        TikiTotem.PlayDeath(npc, totemCrumble);
                     }
                     else if (npc.type == ModContent.NPCType<StationaryBeast>())
                         SoundEngine.PlaySound(SoundID.NPCDeath1, npc.Center);
@@ -50,6 +41,56 @@ namespace CTG2.Content.Classes
 
     public class TikiTotem : ModNPC
     {
+        /// <summary>
+        /// The totem's death: its old crumble now backed by a spirit wail and a crystal shatter, the wood bursting apart in chips, the green
+        /// blessing flaring out in a ring, and a blue spirit leaving it and rising. Run once per totem, whether it was destroyed or decayed.
+        /// </summary>
+        public static void PlayDeath(NPC npc, SoundStyle crumble)
+        {
+            if (Main.dedServ || npc.localAI[3] != 0f) return;
+            npc.localAI[3] = 1f;
+
+            Vector2 center = npc.Center;
+            SoundEngine.PlaySound(crumble.WithVolumeScale(Main.soundVolume * 3f), center);
+            SoundEngine.PlaySound(SoundID.DD2_WitherBeastDeath.WithVolumeScale(0.9f).WithPitchOffset(-0.25f), center);
+            SoundEngine.PlaySound(SoundID.Item107.WithVolumeScale(0.8f), center);
+
+            // Wood chips thrown out and falling.
+            for (int i = 0; i < 22; i++)
+            {
+                Vector2 velocity = new Vector2(Main.rand.NextFloat(-3.5f, 3.5f), Main.rand.NextFloat(-5f, -0.5f));
+                Dust chip = Dust.NewDustDirect(npc.position, npc.width, npc.height, DustID.WoodFurniture, velocity.X, velocity.Y, 0, default, Main.rand.NextFloat(1f, 1.6f));
+                chip.noGravity = false;
+            }
+
+            // The blessing flaring outward: a ring of green, and a burst inside it.
+            for (int i = 0; i < 36; i++)
+            {
+                Vector2 direction = (MathHelper.TwoPi * i / 36f).ToRotationVector2();
+                Dust ring = Dust.NewDustPerfect(center + direction * 8f, DustID.GemEmerald, direction * 5.5f, 100, default, 1.7f);
+                ring.noGravity = true;
+            }
+
+            for (int i = 0; i < 24; i++)
+            {
+                Dust burst = Dust.NewDustPerfect(center, DustID.GemEmerald, Main.rand.NextVector2Circular(4f, 4f), 120, default, Main.rand.NextFloat(1.1f, 1.8f));
+                burst.noGravity = true;
+            }
+
+            // The spirit: blue wisps lifting off the totem.
+            for (int i = 0; i < 16; i++)
+            {
+                Dust wisp = Dust.NewDustPerfect(center + new Vector2(Main.rand.NextFloat(-8f, 8f), Main.rand.NextFloat(-14f, 10f)), DustID.GemSapphire,
+                    new Vector2(Main.rand.NextFloat(-0.6f, 0.6f), -Main.rand.NextFloat(1.2f, 3f)), 110, default, Main.rand.NextFloat(1.1f, 1.7f));
+                wisp.noGravity = true;
+                wisp.fadeIn = 1.1f;
+            }
+
+            Lighting.AddLight(center, 0.5f, 1f, 0.6f);
+        }
+
+        public override void OnKill() => PlayDeath(NPC, new SoundStyle("CTG2/Content/Classes/TotemCrumble"));
+
         public const int AuraRadiusTiles = 14;
         public const float AuraRadiusPixels = AuraRadiusTiles * 16f;
         private const float AuraRadiusPixelsSquared = AuraRadiusPixels * AuraRadiusPixels;
@@ -61,8 +102,6 @@ namespace CTG2.Content.Classes
         private int totemTeam = 0;
         private int maxHP = 200;
 
-        /// <summary>Frames between 1 HP of decay: a full totem lasts 200 x 9 = 1800 frames, 30 seconds, and a part-full one proportionally less.</summary>
-        private const int DecayFrames = 9;
 
         // The glow when the owner fires: how many frames are left, which colour, and the last firing counter seen in ai[2].
         private int flashFrames;
@@ -96,28 +135,33 @@ namespace CTG2.Content.Classes
         /// <summary>The owner (a player index) of a totem, or -1 for one nobody owns. Stored in ai[1] as owner + 1 so an unset slot reads as nobody.</summary>
         public static int OwnerOf(NPC npc) => (int)npc.ai[1] - 1;
 
-        /// <summary>Server: marks a freshly spawned totem as <paramref name="owner"/>'s, starting at <paramref name="percent"/> of its full health.</summary>
+        /// <summary>The most a totem can last: 30 seconds, for a Tiki who spent a full bar of nature energy.</summary>
+        public const int MaxLifetimeTicks = 30 * 60;
+
+        /// <summary>Server: marks a freshly spawned totem as <paramref name="owner"/>'s. It lasts <paramref name="percent"/> / 100 of 30 seconds and starts with that share of its 200 health, then destroys itself.</summary>
         public static void Claim(NPC npc, int owner, int percent)
         {
             npc.ai[1] = owner + 1;
-            if (percent > 0 && percent < 100)
-                npc.life = System.Math.Max(1, (int)System.Math.Round(npc.lifeMax * percent / 100f));
+            npc.life = System.Math.Max(1, (int)System.Math.Round(npc.lifeMax * System.Math.Clamp(percent, 1, 100) / 100f));   // health scales with the energy spent too
+            npc.ai[3] = System.Math.Max(1, (int)System.Math.Round(MaxLifetimeTicks * System.Math.Clamp(percent, 1, 100) / 100f));
             npc.netUpdate = true;
         }
 
+        /// <summary>Time left in ticks (ai[3]), for the icon's bar.</summary>
+        public static float LifetimeLeft(NPC npc) => npc.ai[3];
+
         /// <summary>
-        /// Server: a bolt fired from the totem costs this percent of its full health. Only the owner can spend it, and a totem that cannot
-        /// afford the whole bolt is broken by it.
+        /// Server: a bolt fired from the totem costs this share of its full health, in hundredths of a percent (1667 = 16.67%). Only the owner can spend it, and a totem that cannot
+        /// afford the whole bolt is broken by it. ai[2] counts the shots (times two, plus one for a spore cloud) so every client can flash the totem.
         /// </summary>
-        public static void Spend(NPC npc, int sender, int percent, bool spore)
+        public static void Spend(NPC npc, int sender, int basisPoints, bool spore)
         {
             if (!npc.active || npc.ModNPC is not TikiTotem || OwnerOf(npc) != sender) return;
 
-            // ai[2] counts the shots (times two, plus one for a spore cloud) so every client can flash the totem when it changes.
             npc.ai[2] = ((int)npc.ai[2] / 2 + 1) * 2 + (spore ? 1 : 0);
 
-            int cost = (int)System.Math.Round(npc.lifeMax * percent / 100f);
-            if (percent >= 100 || npc.life <= cost)
+            int cost = (int)System.Math.Round(npc.lifeMax * basisPoints / 10000f);
+            if (basisPoints >= 10000 || npc.life <= cost)
             {
                 npc.life = 0;
                 npc.StrikeInstantKill();
@@ -224,6 +268,13 @@ namespace CTG2.Content.Classes
                         Dust.NewDust(NPC.position, NPC.width, NPC.height, 88);
             }
 
+            // A killing hit: the hit effect is what every client gets (OnKill is the server's and a single player's), so the death plays here.
+            if (NPC.life <= 0)
+            {
+                PlayDeath(NPC, new SoundStyle("CTG2/Content/Classes/TotemCrumble"));
+                return;
+            }
+
             SoundEngine.PlaySound(SoundID.NPCHit42, NPC.Center);
 
             //hitCounter = 1;
@@ -232,7 +283,14 @@ namespace CTG2.Content.Classes
 
         public override void AI()
         {
-            if (frameCount % DecayFrames == 0) NPC.life--;
+            // No health decay: it lasts a fixed time set when it was raised (ai[3] counts it down on every machine) and then destroys itself.
+            // A totem nobody claimed gets the full time. The server (or a single player) ends it; clients see the kill.
+            if (frameCount == 0 && NPC.ai[3] == 0f) NPC.ai[3] = MaxLifetimeTicks;
+            if (NPC.ai[3] > 0f && --NPC.ai[3] <= 0f && Main.netMode != NetmodeID.MultiplayerClient)
+            {
+                NPC.StrikeInstantKill();
+                return;
+            }
 
             // It stays exactly where it was raised.
             NPC.velocity = Vector2.Zero;

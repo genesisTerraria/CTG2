@@ -18,6 +18,7 @@ namespace CTG2.Content.Items
             Item.shootSpeed = 8f;
             Item.crit = 0;
             Item.consumable = false;
+			Item.knockBack = 4.5f;
 		}
 
 		public override bool Shoot(Player player, Terraria.DataStructures.EntitySource_ItemUse_WithAmmo source,

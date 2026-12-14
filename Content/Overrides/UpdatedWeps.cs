@@ -96,6 +96,13 @@ namespace CTG2.Content.Items.ModifiedWeps
 
         public override bool InstancePerEntity => true;
 
+        // The Tragic Umbrella marks mobs it hits, the same mark (Endangered) it puts on players.
+        public override void OnHitNPC(Item item, Player player, NPC target, NPC.HitInfo hit, int damageDone)
+        {
+            if (item.type == ItemID.TragicUmbrella && !target.friendly && !target.townNPC)
+                target.AddBuff(ModContent.BuffType<global::CTG2.Content.Buffs.Endangered>(), 15 * 60);
+        }
+
 
         public override void SetDefaults(Item item)
         {
@@ -109,6 +116,7 @@ namespace CTG2.Content.Items.ModifiedWeps
                     item.useTime = 20;
                     item.useAnimation = 20;
                     item.shootSpeed = 6.8f;
+                    item.knockBack = 5f;
                     item.damage = 35;
                     item.mana = 0;
                     item.scale = 0;
@@ -123,19 +131,19 @@ namespace CTG2.Content.Items.ModifiedWeps
                     item.useTime = 20;
                     item.useAnimation = 20;
                     item.shoot = 267;
-                    item.shootSpeed = 17f;
+                    item.shootSpeed = 14f;
                     item.useAmmo = AmmoID.None;
                     item.autoReuse = false;
-                    item.damage = 28;
+                    item.damage = 26;
                     item.crit = 0;
                     break;
                 case ItemID.StaffofEarth: // Tiki Priest: Staff of Earth
                     item.useTime = 20;
                     item.useAnimation = 20;
-                    item.mana = 4;
+                    item.mana = 3;
                     item.shootSpeed = 10f;
                     item.autoReuse = false;
-                    item.damage = 18;
+                    item.damage = 12;
                     item.knockBack = 0f;
                     item.crit = 0;
                     item.shoot = ProjectileID.ChlorophyteOrb;
@@ -277,6 +285,7 @@ namespace CTG2.Content.Items.ModifiedWeps
                     item.crit = 0;
                     item.damage = 31;
                     item.shootSpeed = 13f;
+                    item.knockBack = 3f;
                     item.shoot = ProjectileID.DD2FlameBurstTowerT2Shot;
                     item.scale = 0;
                     item.mana = 0;

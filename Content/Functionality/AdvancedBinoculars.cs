@@ -27,7 +27,7 @@ namespace CTG2.Content.Functionality
         {
             Player player = Main.LocalPlayer;
 
-            // A Tiki Priest holding the ability 2 key looks through their totem instead, and the binocular input is ignored meanwhile.
+            // A Tiki Priest in the totem view looks through their totem instead, and the binocular input is ignored meanwhile.
             if (TikiPlayer.TotemCamera(out Vector2 totemCenter))
             {
                 state = 0;
@@ -46,8 +46,8 @@ namespace CTG2.Content.Functionality
             bool pressedOnce = CTG2.AdvancedBinocularsKeybind.JustPressed && !recentlyPressed;
             bool isHoldingKey = CTG2.AdvancedBinocularsKeybind.Current;
 
-            // Right click charges the Tiki Priest's blowgun, so it must not also pull the camera out.
-            if (TikiPlayer.ChargingBreath)
+            // No binoculars while the Tiki Priest's totem controls are in use (the key held, or the totem view on).
+            if (TikiPlayer.BlockBinoculars)
             {
                 pressedOnce = false;
                 isHoldingKey = false;

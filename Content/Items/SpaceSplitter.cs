@@ -48,6 +48,7 @@ namespace CTG2.Content.Items
             if (Projectile.ai[0] != 0f)
                 Projectile.ai[0] = 1f;
 
+
             // Rotate projectile to face velocity direction
             Projectile.rotation = Projectile.velocity.ToRotation() + MathHelper.PiOver2;
 
@@ -72,6 +73,13 @@ namespace CTG2.Content.Items
 
             // Keep projectile alive
             Projectile.timeLeft = 2;
+        }
+
+        // Platforms count as solid for a grappling hook's latch check, and a latch is turned into a retract in AI above; so they must not be latched onto.
+        public override bool? GrappleCanLatchOnTo(Player player, int x, int y)
+        {
+            Tile tile = Main.tile[x, y];
+            return tile.HasTile && Main.tileSolidTop[tile.TileType] ? false : null;
         }
 
         public override bool OnTileCollide(Vector2 oldVelocity)

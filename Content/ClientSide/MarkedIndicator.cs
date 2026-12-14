@@ -48,11 +48,19 @@ public class MarkedIndicator : ModSystem
             DrawReticle(player);
         }
 
+        foreach (NPC npc in Main.npc)
+        {
+            if (npc.active && !npc.friendly && npc.HasBuff(markBuff))
+                DrawReticle(npc.Hitbox, npc.Center);
+        }
+
         return true;
     }
 
     // Draws a clean, pulsing corner-bracket reticle around a marked player.
-    private static void DrawReticle(Player player)
+    private static void DrawReticle(Player player) => DrawReticle(player.Hitbox, player.Center);
+
+    private static void DrawReticle(Rectangle hitbox, Vector2 worldCenter)
     {
         // Breathing pulse used for both the alpha and the bracket spacing.
         float pulse = 0.5f + 0.5f * (float)Math.Sin(Main.GlobalTimeWrappedHourly * 5f);
@@ -61,9 +69,9 @@ public class MarkedIndicator : ModSystem
         float bracketLen = 9f;                 // length of each bracket arm
         const float thickness = 2f;
 
-        Vector2 center = player.Center - Main.screenPosition;
-        float halfW = player.width / 2f + pad;
-        float halfH = player.height / 2f + pad;
+        Vector2 center = worldCenter - Main.screenPosition;
+        float halfW = hitbox.Width / 2f + pad;
+        float halfH = hitbox.Height / 2f + pad;
 
         float left = center.X - halfW;
         float right = center.X + halfW;

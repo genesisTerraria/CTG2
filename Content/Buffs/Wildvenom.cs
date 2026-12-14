@@ -7,7 +7,7 @@ namespace CTG2.Content.Buffs
 {
     /// <summary>
     /// The Tiki Priest blowgun's poison. Vanilla Poisoned is stripped from players every tick in this mod, so the dart carries its own debuff:
-    /// 4 health per second (2 to 5 seconds, set by how much breath went into the dart).
+    /// 2 health per second for 3.5 seconds, on players and mobs alike.
     /// The class name is deliberate: mod buff IDs are assigned alphabetically by full class name, so new buffs must sort after "Wellspring"
     /// to leave every existing ID (and the raw numbers in clientconfig.json) where they are.
     /// </summary>
@@ -21,11 +21,24 @@ namespace CTG2.Content.Buffs
             Main.buffNoSave[Type] = true;
         }
 
+        // Mobs: the same 2 health per second. (NPC lifeRegen is in half-health per second too; negative means damage.)
+        public override void Update(NPC npc, ref int buffIndex)
+        {
+            if (npc.lifeRegen > 0) npc.lifeRegen = 0;
+            npc.lifeRegen -= 4;
+
+            if (Main.rand.NextBool(8))
+            {
+                Dust dust = Dust.NewDustDirect(npc.position, npc.width, npc.height, DustID.GemEmerald, 0f, -0.8f, 120, new Color(120, 200, 60), 1f);
+                dust.noGravity = true;
+            }
+        }
+
         public override void Update(Player player, ref int buffIndex)
         {
             if (player.lifeRegen > 0) player.lifeRegen = 0;
             player.lifeRegenTime = 0;
-            player.lifeRegen -= 8;   // lifeRegen is in half-health per second
+            player.lifeRegen -= 4;   // lifeRegen is in half-health per second: 2 health per second
 
             if (Main.rand.NextBool(8))
             {

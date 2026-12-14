@@ -73,13 +73,10 @@ public class ChargeBowBarSystem : ModSystem
             DrawProgressBar(player, progress, row++, new Color(60, 40, 90, 160), new Color(170, 80, 230, 200), new Color(255, 220, 80, 220), 0f);
         }
 
-        // Tiki Priest: the blowgun's breath (only while some is held) and the nature energy that powers the totem.
+        // Tiki Priest: the nature energy that powers the totem.
         TikiPlayer tiki = player.GetModPlayer<TikiPlayer>();
         if (tiki.IsTiki)
         {
-            if (tiki.Breath > 0)
-                DrawProgressBar(player, tiki.Breath / (float)TikiPlayer.BreathMax, row++, new Color(20, 60, 70, 160), new Color(90, 200, 220, 210), new Color(190, 255, 255, 230), 0f);
-
             DrawProgressBar(player, tiki.Nature, row++, new Color(20, 60, 25, 160), new Color(70, 190, 80, 210), new Color(170, 255, 120, 230), TikiPlayer.TotemMinNature);
         }
 

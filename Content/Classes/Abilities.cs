@@ -657,7 +657,7 @@ namespace CTG2.Content
                 velocity,
                 ProjectileID.ApprenticeStaffT3Shot,
                 15,
-                0,
+                3.0f,
                 Player.whoAmI
             );
 
@@ -1021,7 +1021,7 @@ namespace CTG2.Content
                 velocity,
                 ProjectileID.BouncyGrenade,
                 20, // 20 to enemies; the thrower takes half of it (see GrenadeOverrides)
-                0,
+                5.5f,
                 Player.whoAmI
             );
 
@@ -1712,7 +1712,7 @@ namespace CTG2.Content
                         GladiatorOnUse2();
                         break;
                     case 5:
-                        SetCooldown2(8);
+                        SetCooldown2(18);
                         Player.GetModPlayer<PaladinAbilityPlayer>().CastAvalon();
                         break;
                     case 10:

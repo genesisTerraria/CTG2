@@ -33,7 +33,7 @@ namespace CTG2.Content.Items
             Item.height = 44;
             Item.damage = SpearBaseDamage;
             Item.DamageType = DamageClass.Melee;
-            Item.knockBack = 2f;
+            Item.knockBack = 4f;
             Item.useStyle = ItemUseStyleID.Shoot;
             Item.useTime = 1;
             Item.useAnimation = 1;
@@ -138,8 +138,21 @@ namespace CTG2.Content.Items
 
         public void StartHammerCooldown() => m_HammerCooldown = HammerCooldownTicks;
 
+        private int m_LastMatchStage = -1;
+
         public override void PostUpdate()
         {
+            // A new match stage (class selection, the match, the lobby again) starts the hammer's charge from nothing.
+            if (Player.whoAmI == Main.myPlayer)
+            {
+                int stage = global::CTG2.Content.ClientSide.GameInfo.matchStage;
+                if (stage != m_LastMatchStage)
+                {
+                    if (m_LastMatchStage != -1) Reset();
+                    m_LastMatchStage = stage;
+                }
+            }
+
             if (m_SpearCooldown > 0) m_SpearCooldown--;
             if (m_HammerCooldown > 0) m_HammerCooldown--;
         }
