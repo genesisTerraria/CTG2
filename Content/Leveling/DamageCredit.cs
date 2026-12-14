@@ -84,7 +84,7 @@ public class DamageCredit : ModSystem
     /// <summary>
     /// The victim died: shares out the XP and forgets the credit. The pool is KillPool plus a small bonus for each extra real contributor;
     /// each contributor's part is their share of the credit times the level catch-up bonus (limited to 0.6x to 1.2x) and then the victim-level
-    /// multiplier, which makes low-level victims pay less (0.2x at level 1 up to 1.0x at level 6) whatever the killer's level.
+    /// multiplier, which makes low-level victims pay less (0.7x at level 1 up to 1.0x at level 6) whatever the killer's level.
     /// </summary>
     public static void OnVictimKilled(Player victim)
     {

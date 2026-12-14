@@ -81,7 +81,7 @@ public static class LevelingRules
     /// fraction of the normal amount, rising evenly to the full amount at <see cref="FullValueLevel"/>. Applied after the catch-up clamp,
     /// so it is not cancelled by it.
     /// </summary>
-    public const float LowLevelFloor = 0.2f;
+    public const float LowLevelFloor = 0.7f;
     public const int FullValueLevel = 6;
     /// <summary>Respawn seconds that give a x1.0 multiplier, and how much the multiplier drops per extra second.</summary>
     public const float NeutralRespawnSeconds = 10f;
