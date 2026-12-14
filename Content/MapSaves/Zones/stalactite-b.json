@@ -3,6 +3,6 @@
   "courtyard-red":  { "x": 229, "y": 0,  "width": 59, "height": 37 },
   "mid-blue":       { "x": 121, "y": 3,  "width": 37, "height": 36 },
   "mid-red":        { "x": 176, "y": 3,  "width": 37, "height": 36 },
-  "mid-altar":      { "x": 163, "y": 15, "width": 8,  "height": 5 },
-  "altar-grounded": true
+  "mid-altar":      { "x": 163, "y": 11, "width": 8,  "height": 5 },
+  "altar-grounded": false
 }

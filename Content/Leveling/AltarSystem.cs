@@ -197,12 +197,33 @@ public class AltarSystem : ModSystem
 
         Vector2 centre = new Vector2(area.Center.X, frameTop + CoreSize / 2f);
         var source = new Rectangle(LocalProgress >= 0f ? CoreSize : 0, (int)s_CorePhase % CoreFrames * CoreSize, CoreSize, CoreSize);
-        Vector2 position = (centre - Main.screenPosition - new Vector2(CoreSize / 2f)).Floor();
         // Not full brightness: mostly lit (so it still stands out as the objective) but very slightly dimmed and following the world's light.
         Color light = Color.Lerp(Lighting.GetColor((int)(centre.X / 16f), (int)(centre.Y / 16f)), Color.White, 0.75f);
         var tint = new Color((int)(light.R * 0.95f), (int)(light.G * 0.95f), (int)(light.B * 0.95f), 255);
-        spriteBatch.Draw(s_CoreTexture.Value, position, source, tint);
+
+        // Behind the blocks: the sprite is drawn after the tiles, so it is cut into tile-sized pieces and the pieces that lie over a solid
+        // block are left out. Walls, platforms and open air are drawn over as usual.
+        Vector2 world = centre - new Vector2(CoreSize / 2f);
+        world = new Vector2((float)Math.Floor(world.X), (float)Math.Floor(world.Y));
+        int firstX = (int)Math.Floor(world.X / 16f), lastX = (int)Math.Floor((world.X + CoreSize - 1) / 16f);
+        int firstY = (int)Math.Floor(world.Y / 16f), lastY = (int)Math.Floor((world.Y + CoreSize - 1) / 16f);
+        for (int ty = firstY; ty <= lastY; ty++)
+        {
+            for (int tx = firstX; tx <= lastX; tx++)
+            {
+                if (WorldGen.InWorld(tx, ty, 2) && IsSolidBlock(Main.tile[tx, ty])) continue;
+
+                int left = (int)Math.Max(world.X, tx * 16), right = (int)Math.Min(world.X + CoreSize, tx * 16 + 16);
+                int top = (int)Math.Max(world.Y, ty * 16), bottom = (int)Math.Min(world.Y + CoreSize, ty * 16 + 16);
+                if (right <= left || bottom <= top) continue;
+
+                var piece = new Rectangle(source.X + left - (int)world.X, source.Y + top - (int)world.Y, right - left, bottom - top);
+                spriteBatch.Draw(s_CoreTexture.Value, new Vector2(left, top) - Main.screenPosition, piece, tint);
+            }
+        }
     }
+
+    static bool IsSolidBlock(Tile tile) => tile.HasTile && !tile.IsActuated && Main.tileSolid[tile.TileType] && !Main.tileSolidTop[tile.TileType];
 
     /// <summary>The cash-in bar, drawn like the jetpack fuel bar (the same health-bar textures) but above the player's head.</summary>
     static void DrawCashInBar(SpriteBatch spriteBatch)
