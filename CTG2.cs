@@ -190,7 +190,7 @@ namespace CTG2
     GrantAvalon = 144,      // client to server to one client: a Paladin's Avalon bolt reached this teammate (byte target)
     SyncTestMode = 145,     // server to all clients: whether /testmode is on
     PaladinDash = 146,      // client to server to the other clients: a Paladin's shield bash dash (active, velocity, position)
-    TikiTotemSpend = 147    // client to server: a Tiki Priest fired a bolt from their totem (npc index, percent of the totem's maximum health it costs, whether it was the spore cloud)
+    TikiTotemSpend = 147    // client to server: a Tiki Priest fired a bolt from their totem (npc index, its cost in hundredths of a percent of the totem's maximum health, whether it was the spore cloud)
     }
 
     public class CTG2 : Mod
@@ -208,6 +208,7 @@ namespace CTG2
         public static ModKeybind Ability2Keybind;
         public static ModKeybind Ability3Keybind;
         public static ModKeybind TabooArtifactKeybind;
+        public static ModKeybind TikiTotemViewKeybind;
         public static ModKeybind DashKeybind { get; private set; }
         public static ModKeybind DamageBoardKeybind { get; private set; }
         //public static int BiomeMusicId = 0; // client side 
@@ -358,6 +359,7 @@ namespace CTG2
             Ability2Keybind = KeybindLoader.RegisterKeybind(this, "Ability 2", "F");
             Ability3Keybind = KeybindLoader.RegisterKeybind(this, "Ability 3", "C");
             TabooArtifactKeybind = KeybindLoader.RegisterKeybind(this, "BlackMageDash", "LeftShift");
+            TikiTotemViewKeybind = KeybindLoader.RegisterKeybind(this, "TikiTotemView", "LeftControl");
             DashKeybind = KeybindLoader.RegisterKeybind(this, "Dash", "F");
             DamageBoardKeybind = KeybindLoader.RegisterKeybind(this, "Damage Board", "Tab");
             On_Sign.ReadSign += CaptureSignText;
@@ -1923,12 +1925,12 @@ namespace CTG2
                 case (byte)MessageType.TikiTotemSpend:
                 {
                     int totemIndex = reader.ReadInt32();
-                    int percent = reader.ReadByte();
+                    int basisPoints = reader.ReadUInt16();
                     bool spore = reader.ReadBoolean();
                     if (Main.netMode != NetmodeID.Server) break;
                     if (totemIndex < 0 || totemIndex >= Main.maxNPCs) break;
 
-                    TikiTotem.Spend(Main.npc[totemIndex], whoAmI, percent, spore);
+                    TikiTotem.Spend(Main.npc[totemIndex], whoAmI, basisPoints, spore);
                     break;
                 }
                 case (byte)MessageType.SyncPaladinShield:

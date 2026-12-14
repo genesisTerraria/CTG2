@@ -304,7 +304,7 @@ Buffs: {
 
 	WardOfAvalon: {
 		DisplayName: Avalon
-		Description: A golden scabbard guards you. The next hit breaks it and returns 3/4 of that hit over 5 seconds, less the longer you wait
+		Description: A golden scabbard guards you for 3 seconds. Each hit you take returns 3/4 of it over 5 seconds, less the longer you wait
 	}
 
 	Retaliation: {
@@ -437,6 +437,7 @@ Keybinds: {
 	"Phoenix Omni-Directional Dash.DisplayName": Phoenix  Omni- Directional  Dash
 	"Shield ofCthulhu Dash.DisplayName": Shield of Cthulhu  Dash
 	BlackMageDash.DisplayName: Black Mage Dash
+	TikiTotemView.DisplayName: Tiki Totem View
 	PhoenixOmni-DirectionalDash.DisplayName: Phoenix Omni- Directional Dash
 	"Damage Board.DisplayName": Damage  Board
 	Omni-Dash.DisplayName: Omni- Dash

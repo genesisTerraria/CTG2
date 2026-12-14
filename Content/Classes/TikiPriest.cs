@@ -22,23 +22,22 @@ namespace CTG2.Content.Classes
         public const float NaturePerSecond = 0.01f;
         public const float TotemMinNature = 0.5f;
 
-        // ---- Breath (blowgun) ----
-        public const int BreathMax = 90;               // 1.5 seconds of holding right click
-        private const int BreathHoldTicks = 120;       // breath stays this long after you stop charging, then drains
-        public const float MinDartSpeed = 0.7f;        // an empty-breath dart flies at this share of full speed
-        public const float MinPoisonSeconds = 2f;
-        public const float MaxPoisonSeconds = 5f;
+        // ---- Blowgun ----
+        public const float VenomSeconds = 3.5f;       // how long the jungle venom lasts
+        public const int VenomTicks = (int)(VenomSeconds * 60f);
 
-        // ---- Mana: the Staff of Earth costs 4 and the pool is 4, so this is its real cooldown ----
+        // ---- Mana: the Staff of Earth costs 3 and the pool is 3, so this is its real cooldown ----
         private const int TicksPerMana = 40;
 
         // ---- Totem bolts ----
-        public const float BoltCost = 0.20f;           // of the totem's maximum health
-        private const int HealBoltCooldown = 45;
+        public const float BoltCost = 0.20f;           // of the totem's maximum health, per bolt or spore cloud
+        private const int HealBoltCooldown = 30;
         private const int SporeCooldown = 60;
         private const int SporeDamage = 31;
+        private const float SporeKnockback = 2.5f;
         // The cloud slows by 4% a tick, so from this speed it has covered the totem's aura radius (14 blocks) by the end of its second.
-        private static readonly float SporeSpeed = TikiTotem.AuraRadiusPixels * 0.04f / (1f - MathF.Pow(0.96f, 60f));
+        public const float ReachBlocks = 20f;   // how far from the totem its shots reach: the spore cloud's range and where a heal bolt may pick a target
+        private static readonly float SporeSpeed = ReachBlocks * 16f * 0.04f / (1f - MathF.Pow(0.96f, 60f));
 
         // ---- Jungle drums ----
         public const int DrumsTicks = 3 * 60;
@@ -47,13 +46,10 @@ namespace CTG2.Content.Classes
         public const float DrumsManaRegen = 1.15f;
 
         public float Nature;
-        public int Breath;
-
-        private int m_BreathIdle;
-        private bool m_Charging;
         private int m_ManaCount;
         private bool m_WasTiki;
-        private int m_BoltCooldown;
+        private int m_HealCooldown;
+        private int m_SporeCooldown;
         private int m_Totem = -1;
 
         private struct PendingHeal
@@ -96,42 +92,48 @@ namespace CTG2.Content.Classes
             }
         }
 
-        /// <summary>True while the ability 2 key is held with a totem up: the camera sits on the totem and item use is off, so clicks fire bolts.</summary>
-        public bool Controlling
-            => Local && IsTiki && !Player.dead && !Player.ghost && CTG2.Ability2Keybind.Current && Totem != null;
+        /// <summary>True while the camera is toggled onto the totem (the toggle key); it resets when the totem or the Tiki is gone.</summary>
+        public bool TotemView;
+
+        private bool CanControl => Local && IsTiki && !Player.dead && !Player.ghost && Totem != null;
+
+        /// <summary>True while the screen is centred on the totem.</summary>
+        public bool Viewing => CanControl && TotemView;
+
+        /// <summary>
+        /// True while clicks fire the totem's bolts and item use is off: the ability 2 key is held (in either view), or the totem view is on
+        /// (then the key is not needed).
+        /// </summary>
+        public bool Controlling => CanControl && (CTG2.Ability2Keybind.Current || TotemView);
+
+        /// <summary>True while the binoculars must stay shut: the totem's controls are in use.</summary>
+        public static bool BlockBinoculars
+        {
+            get
+            {
+                if (Main.gameMenu || Main.dedServ) return false;
+                return Main.LocalPlayer.GetModPlayer<TikiPlayer>().Controlling;
+            }
+        }
 
         public bool CanSpawnTotem => Nature >= TotemMinNature && Totem == null && !Player.dead;
 
-        /// <summary>The camera hook: where the screen should be centred while controlling the totem.</summary>
+        /// <summary>The camera hook: where the screen should be centred while the totem view is on.</summary>
         public static bool TotemCamera(out Vector2 center)
         {
             center = Vector2.Zero;
             if (Main.gameMenu || Main.dedServ) return false;
 
             TikiPlayer tiki = Main.LocalPlayer.GetModPlayer<TikiPlayer>();
-            if (!tiki.Controlling) return false;
+            if (!tiki.Viewing) return false;
 
             center = tiki.Totem.Center;
             return true;
         }
 
-        /// <summary>True while right click is charging the blowgun, so it should not also pull out the binocular view.</summary>
-        public static bool ChargingBreath
-        {
-            get
-            {
-                if (Main.gameMenu || Main.dedServ) return false;
-                TikiPlayer tiki = Main.LocalPlayer.GetModPlayer<TikiPlayer>();
-                return tiki.IsTiki && Main.LocalPlayer.HeldItem.type == ItemID.Blowgun && Main.mouseRight;
-            }
-        }
-
         public bool HasDrums => Player.HasBuff(ModContent.BuffType<WildDrums>());
 
         // ------------------------------------------------------------------ nature energy
-
-        /// <summary>A shot ends any charge in progress; holding right click on then waits for the use animation to finish.</summary>
-        public void StopCharging() => m_Charging = false;
 
         public void AddNature(float amount) => Nature = MathHelper.Clamp(Nature + amount, 0f, 1f);
 
@@ -140,7 +142,7 @@ namespace CTG2.Content.Classes
         public void CastDrums()
         {
             Player.AddBuff(ModContent.BuffType<WildDrums>(), DrumsTicks);
-            SoundEngine.PlaySound(SoundID.DrumFloorTom.WithVolumeScale(1.4f), Player.Center);
+            SoundEngine.PlaySound(SoundID.Item167, Player.Center);
 
             // A ring of green sparks thrown out from the player.
             for (int i = 0; i < 36; i++)
@@ -166,14 +168,14 @@ namespace CTG2.Content.Classes
             packet.Write((int)Player.Center.Y);
             packet.Write(ModContent.NPCType<TikiTotem>());
             packet.Write(Player.team);   // ai[0]: the totem's team
-            packet.Write(percent);       // the percent of full health it starts with
+            packet.Write(percent);       // how much of the 30 seconds it lasts, in percent
             packet.Write(Player.whoAmI); // its owner
             packet.Send();
 
             SoundEngine.PlaySound(SoundID.DD2_DefenseTowerSpawn.WithVolumeScale(Main.soundVolume * 2f), Player.Center);
         }
 
-        /// <summary>Fires a bolt from the totem toward the cursor: the heal bolt (left click) or the spore cloud (right click).</summary>
+        /// <summary>Fires a bolt from the totem toward the cursor: the spore cloud (left click) or the heal bolt (right click).</summary>
         private void FireBolt(bool heal)
         {
             NPC totem = Totem;
@@ -182,22 +184,24 @@ namespace CTG2.Content.Classes
             float fraction = totem.life / (float)totem.lifeMax;
             if (fraction <= 0f) return;
 
-            // A totem with less than a full bolt's worth left puts what is left into the shot and breaks.
+            // A totem with less than a full shot's worth of health left puts what is left into the shot and breaks.
             float scale = Math.Min(1f, fraction / BoltCost);
             Vector2 aim = (Main.MouseWorld - totem.Center).SafeNormalize(new Vector2(Player.direction, 0f));
             IEntitySource source = Player.GetSource_Misc("TikiTotemBolt");
 
             if (heal)
             {
-                int index = Projectile.NewProjectile(source, totem.Center, aim * TikiBolt.Speed, ModContent.ProjectileType<TikiBolt>(), 0, 0f, Player.whoAmI, 0f, scale);
+                // It flies straight to where the cursor was (or the edge of the totem's aura, if that is nearer), then homes.
+                float travel = Math.Clamp(Vector2.Distance(Main.MouseWorld, totem.Center), 16f, TikiTotem.AuraRadiusPixels);
+                int index = Projectile.NewProjectile(source, totem.Center, aim * TikiBolt.Speed, ModContent.ProjectileType<TikiBolt>(), 0, 0f, Player.whoAmI, travel, scale);
                 if (index >= 0 && index < Main.maxProjectiles) Main.projectile[index].netUpdate = true;
-                m_BoltCooldown = HealBoltCooldown;
+                m_HealCooldown = HealBoltCooldown;
                 SoundEngine.PlaySound(SoundID.Item8.WithPitchOffset(0.3f), totem.Center);
             }
             else
             {
                 int damage = Math.Max(1, (int)Math.Round(SporeDamage * scale));
-                int index = Projectile.NewProjectile(source, totem.Center, aim * SporeSpeed, ProjectileID.SporeCloud, damage, 0f, Player.whoAmI);
+                int index = Projectile.NewProjectile(source, totem.Center, aim * SporeSpeed, ProjectileID.SporeCloud, damage, SporeKnockback, Player.whoAmI);
                 if (index >= 0 && index < Main.maxProjectiles)
                 {
                     Projectile cloud = Main.projectile[index];
@@ -207,15 +211,15 @@ namespace CTG2.Content.Classes
                     cloud.netUpdate = true;
                 }
 
-                m_BoltCooldown = SporeCooldown;
+                m_SporeCooldown = SporeCooldown;
                 SoundEngine.PlaySound(SoundID.Item17, totem.Center);
             }
 
-            // The server takes the cost off the totem (and breaks it when it could not pay in full).
+            // The server takes the cost off the totem (and breaks it when it could not pay in full), and counts the shot so every client flashes it.
             ModPacket packet = Mod.GetPacket();
             packet.Write((byte)MessageType.TikiTotemSpend);
             packet.Write(totem.whoAmI);
-            packet.Write((byte)Math.Round(BoltCost * 100f));
+            packet.Write((ushort)Math.Round(BoltCost * 10000f));   // in hundredths of a percent, so 16.67% survives the trip
             packet.Write(!heal);
             packet.Send();
 
@@ -235,10 +239,6 @@ namespace CTG2.Content.Classes
             int heal = Math.Max(1, (int)Math.Round(6 * scale));
             m_Heals.Add(new PendingHeal { Target = targetIndex, Remaining = heal, Delay = 0 });
         }
-
-        // ------------------------------------------------------------------ the poison from the blowgun
-
-        public static int PoisonTicks(float breath) => (int)Math.Round(MathHelper.Lerp(MinPoisonSeconds, MaxPoisonSeconds, breath) * 60f);
 
         // ------------------------------------------------------------------ hooks
 
@@ -268,14 +268,18 @@ namespace CTG2.Content.Classes
             bool tiki = IsTiki;
             if (tiki && !m_WasTiki)
             {
-                // A fresh pick of the class starts empty-handed. (Dying does not reset anything but the breath.)
+                // A fresh pick of the class starts empty-handed.
                 Nature = 0f;
-                Breath = 0;
+                TotemView = false;
                 m_Heals.Clear();
             }
 
             m_WasTiki = tiki;
             if (!tiki || !Local) return;
+
+            // The view toggle: only with a totem up; with none (or when dead) it falls back to the player's own view.
+            if (Totem == null || Player.dead || Player.ghost) TotemView = false;
+            else if (CTG2.TikiTotemViewKeybind.JustPressed && !Main.drawingPlayerChat) TotemView = !TotemView;
 
             bool alive = !Player.dead && !Player.ghost;
 
@@ -284,9 +288,9 @@ namespace CTG2.Content.Classes
                 Nature = Math.Min(1f, Nature + NaturePerSecond / 60f);
                 if (global::CTG2.Content.Commands.TestMode.Enabled) Nature = 1f;   // test mode: never runs out
 
-                if (m_BoltCooldown > 0) m_BoltCooldown--;
+                if (m_HealCooldown > 0) m_HealCooldown--;
+                if (m_SporeCooldown > 0) m_SporeCooldown--;
                 TickMana();
-                TickBreath();
                 TickControls();
             }
 
@@ -310,43 +314,14 @@ namespace CTG2.Content.Classes
             }
         }
 
-        private void TickBreath()
-        {
-            bool holding = Player.HeldItem.type == ItemID.Blowgun;
-            bool wanting = holding && Main.mouseRight && Main.hasFocus && !Main.playerInventory && !Player.mouseInterface && !Controlling;
-
-            // Charging cannot start while the blowgun is still in its use animation (a shot just fired); once going it carries on.
-            bool charging = wanting && (m_Charging || (Player.itemAnimation <= 0 && Player.itemTime <= 0));
-            m_Charging = charging;
-
-            // Only charging (with the blowgun in hand) fills it. Anything else, the blowgun put away included, lets the breath wait
-            // two seconds and then drain.
-            if (charging)
-            {
-                m_BreathIdle = 0;
-                if (Breath < BreathMax) Breath++;
-
-                // A faint green puff gathers at the mouth as the breath builds, and a sharper one when it is full.
-                if (Breath == BreathMax || Main.rand.NextBool(6))
-                {
-                    Vector2 mouth = Player.Center + new Vector2(Player.direction * 8f, -4f);
-                    Dust dust = Dust.NewDustPerfect(mouth + Main.rand.NextVector2Circular(8f, 8f), DustID.GemEmerald, Vector2.Zero, 120, Color.LightGreen, Breath == BreathMax ? 1.3f : 0.9f);
-                    dust.noGravity = true;
-                }
-            }
-            else
-            {
-                if (++m_BreathIdle > BreathHoldTicks && Breath > 0) Breath--;
-            }
-        }
-
         private void TickControls()
         {
-            if (!Controlling || m_BoltCooldown > 0) return;
+            if (!Controlling) return;
             if (Main.playerInventory || Player.mouseInterface) return;
 
-            if (Main.mouseLeft && Main.mouseLeftRelease) FireBolt(true);
-            else if (Main.mouseRight && Main.mouseRightRelease) FireBolt(false);
+            // Each button has its own wait, so firing one does not hold the other back.
+            if (Main.mouseLeft && Main.mouseLeftRelease && m_SporeCooldown <= 0) FireBolt(false);
+            if (Main.mouseRight && Main.mouseRightRelease && m_HealCooldown <= 0) FireBolt(true);
         }
 
         private void TickHeals()
@@ -377,9 +352,7 @@ namespace CTG2.Content.Classes
 
         public override void Kill(double damage, int hitDirection, bool pvp, PlayerDeathReason damageSource)
         {
-            // Nature energy is kept through death; the breath is not.
-            Breath = 0;
-            m_BreathIdle = 0;
+            // Nature energy is kept through death.
             m_Heals.Clear();
         }
 
@@ -413,31 +386,29 @@ namespace CTG2.Content.Classes
         }
     }
 
-    /// <summary>Each blowgun dart remembers how much breath went into it, on the client that fired it.</summary>
-    public class TikiDartData : GlobalProjectile
+    /// <summary>
+    /// The blowgun's jungle venom. Its dart is the vanilla blowgun dart (projectile 267, not the ammo dart, which is a different type).
+    /// A Tiki Priest's dart venoms whatever it hits, on the dart owner's client: enemy players through the buff request (the server applies
+    /// it and tells everyone), mobs directly (an NPC buff made on a client is sent to the server by the game).
+    /// </summary>
+    public class TikiDartVenom : GlobalProjectile
     {
-        public override bool InstancePerEntity => true;
+        static bool IsTikiDart(Projectile projectile)
+            => projectile.type == ProjectileID.PoisonDartBlowgun && projectile.owner == Main.myPlayer
+               && Main.player[projectile.owner].GetModPlayer<TikiPlayer>().IsTiki;
 
-        public float Breath;
-
-        // Every projectile gets one: filtering by type here left darts without an instance (the type is not known yet when the
-        // instances are made), and the lookup then threw. It is a single float.
-        public override bool AppliesToEntity(Projectile entity, bool lateInstantiation) => true;
-
-        /// <summary>
-        /// A Tiki Priest's dart is about to hit a player (this runs on the dart owner's client, once, right when it touches them): they get the
-        /// jungle venom, for as long as the breath behind the dart allowed. Done here rather than from the victim's hurt hook, which does not
-        /// have the dart's breath to hand.
-        /// </summary>
         public override bool CanHitPvp(Projectile projectile, Player target)
         {
-            if (projectile.type == ProjectileID.PoisonDart && projectile.owner == Main.myPlayer
-                && Main.player[projectile.owner].GetModPlayer<TikiPlayer>().IsTiki)
-            {
-                TikiNet.AddBuff(target.whoAmI, ModContent.BuffType<Wildvenom>(), TikiPlayer.PoisonTicks(Breath));
-            }
+            if (IsTikiDart(projectile))
+                TikiNet.AddBuff(target.whoAmI, ModContent.BuffType<Wildvenom>(), TikiPlayer.VenomTicks);
 
             return true;
+        }
+
+        public override void OnHitNPC(Projectile projectile, NPC target, NPC.HitInfo hit, int damageDone)
+        {
+            if (IsTikiDart(projectile) && !target.friendly && !target.townNPC)
+                target.AddBuff(ModContent.BuffType<Wildvenom>(), TikiPlayer.VenomTicks);
         }
     }
 
@@ -464,28 +435,7 @@ namespace CTG2.Content.Classes
         }
     }
 
-    /// <summary>
-    /// The vanilla dart poisons an NPC for 30 to 60 seconds, which would kill a beta mob outright now that mobs take debuffs. The server trims
-    /// poison on any NPC to 4 seconds every tick, so a dart (and any other poison) reapplies a short dose. The hit lands on the owner's client,
-    /// which asks the server to apply the buff, so the trim has to be done on the server.
-    /// </summary>
-    public class NpcPoisonCap : GlobalNPC
-    {
-        public const int MaxPoisonTicks = 4 * 60;
-
-        public override void PostAI(NPC npc)
-        {
-            if (Main.netMode == NetmodeID.MultiplayerClient || npc.friendly) return;
-
-            for (int i = 0; i < NPC.maxBuffs; i++)
-            {
-                if (npc.buffType[i] == BuffID.Poisoned && npc.buffTime[i] > MaxPoisonTicks)
-                    npc.buffTime[i] = MaxPoisonTicks;
-            }
-        }
-    }
-
-    /// <summary>The blowgun and the staff, and the drums' faster use speed.</summary>
+    /// <summary>The drums' faster use speed.</summary>
     public class TikiWeapons : GlobalItem
     {
         public override bool AppliesToEntity(Item entity, bool lateInstantiation) => true;
@@ -494,28 +444,6 @@ namespace CTG2.Content.Classes
         {
             if (player.GetModPlayer<TikiPlayer>().HasDrums) return 1f / TikiPlayer.DrumsUseTimeFactor;
             return 1f;
-        }
-
-        public override bool Shoot(Item item, Player player, EntitySource_ItemUse_WithAmmo source, Vector2 position, Vector2 velocity, int type, int damage, float knockback)
-        {
-            if (item.type != ItemID.Blowgun) return true;
-
-            TikiPlayer tiki = player.GetModPlayer<TikiPlayer>();
-            if (!tiki.IsTiki) return true;
-
-            // Every bit of breath goes into the shot: faster, and it poisons for longer.
-            float breath = tiki.Breath / (float)TikiPlayer.BreathMax;
-            tiki.Breath = 0;
-            tiki.StopCharging();
-
-            float speed = velocity.Length() * MathHelper.Lerp(TikiPlayer.MinDartSpeed, 1f, breath);
-            Vector2 fired = velocity.SafeNormalize(new Vector2(player.direction, 0f)) * speed;
-
-            int index = Projectile.NewProjectile(source, position, fired, type, damage, knockback, player.whoAmI);
-            if (index >= 0 && index < Main.maxProjectiles && Main.projectile[index].TryGetGlobalProjectile(out TikiDartData data))
-                data.Breath = breath;
-
-            return false;
         }
     }
 }

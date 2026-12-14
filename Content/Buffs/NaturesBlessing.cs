@@ -10,7 +10,7 @@ namespace CTG2.Content.Buffs
     {
         public override void Update(Player player, ref int buffIndex)
         {
-            int defenseBuff = 8;
+            int defenseBuff = 6;
 
             if (player.HasBuff(BuffID.WitheredArmor))
                 defenseBuff *= 2;

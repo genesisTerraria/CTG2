@@ -71,8 +71,8 @@ namespace CTG2.Content.Classes
         }
 
         /// <summary>
-        /// Sends a leaf from <paramref name="from"/> for the orb hit that just happened. In test mode it goes for the nearest player of any team,
-        /// the Tiki Priest included, so it can be tried out without a team.
+        /// Sends a leaf from <paramref name="from"/> for the orb hit that just happened. In test mode it goes for the nearest member of the Tiki's
+        /// own team, the Tiki Priest included, so it can be tried out without a teammate nearby.
         /// </summary>
         public static void Spawn(Player owner, Vector2 from)
         {
@@ -85,6 +85,8 @@ namespace CTG2.Content.Classes
                 {
                     Player other = Main.player[i];
                     if (!other.active || other.dead || other.ghost) continue;
+                    // Only the Tiki Priest and their team: the nearest player to the hit is usually the enemy that was just hit.
+                    if (owner.team != 0 && other.team != owner.team) continue;
 
                     float distance = Vector2.Distance(from, other.Center);
                     if (distance < best) { best = distance; target = i; }
@@ -144,18 +146,18 @@ namespace CTG2.Content.Classes
     }
 
     /// <summary>
-    /// The totem's empowering bolt: flies straight for 8 blocks through walls, then homes on the nearest ally within 5 blocks (the Tiki Priest
-    /// counts) and gives them a share of the totem's blessing and a burst of healing. It is drawn as the same green sparks the blessing makes.
+    /// The totem's empowering bolt: flies straight through walls to where the cursor was when it was fired (or the edge of the totem's aura,
+    /// if that is nearer), then homes on the nearest ally within the aura radius (the Tiki Priest counts), giving them a share of the totem's
+    /// blessing and a burst of healing. With no ally in range at that point it fades. It is drawn as the same green sparks the blessing makes.
     /// </summary>
     public class TikiBolt : ModProjectile
     {
         public const float Speed = 10f;
-        private const float TravelPixels = TikiTotem.AuraRadiusPixels;   // as far as the totem's own aura reaches
-        private const float HomingRange = 5f * 16f;
+        private const float HomingRange = TikiPlayer.ReachBlocks * 16f;   // a target must be this close to the totem (and to the bolt)
 
         public override string Texture => "Terraria/Images/Projectile_" + ProjectileID.CrystalLeafShot;
 
-        // ai[0] = how far it has flown, ai[1] = how much of a full bolt it is (1 unless the totem was nearly spent), ai[2] = its target's index + 1
+        // ai[0] = how far it flies straight (pixels), localAI[0] = how far it has flown, ai[1] = how much of a full bolt it is (1 unless the totem was nearly spent), ai[2] = its target's index + 1
         public override void SetDefaults()
         {
             Projectile.width = 16;
@@ -191,26 +193,29 @@ namespace CTG2.Content.Classes
 
             if (Projectile.ai[2] == 0f)
             {
-                Projectile.ai[0] += Speed;
-                if (Projectile.ai[0] >= TravelPixels)
+                // Straight phase: no turning until it has flown the distance it was given.
+                Projectile.localAI[0] += Speed;
+                if (Projectile.localAI[0] < Projectile.ai[0]) goto Sparks;
+
+                // Only allies within reach of the totem count (if the totem has gone since the shot, the bolt just uses its own reach).
+                NPC totem = owner.GetModPlayer<TikiPlayer>().Totem;
+                int best = -1;
+                float bestDistance = HomingRange;
+                for (int i = 0; i < Main.maxPlayers; i++)
                 {
-                    int best = -1;
-                    float bestDistance = HomingRange;
-                    for (int i = 0; i < Main.maxPlayers; i++)
-                    {
-                        if (!IsAlly(owner, i)) continue;
-                        float distance = Vector2.Distance(Projectile.Center, Main.player[i].Center);
-                        if (distance < bestDistance) { bestDistance = distance; best = i; }
-                    }
-
-                    if (best < 0)
-                    {
-                        Projectile.Kill();
-                        return;
-                    }
-
-                    Projectile.ai[2] = best + 1;
+                    if (!IsAlly(owner, i)) continue;
+                    if (totem != null && Vector2.Distance(totem.Center, Main.player[i].Center) > HomingRange) continue;
+                    float distance = Vector2.Distance(Projectile.Center, Main.player[i].Center);
+                    if (distance < bestDistance) { bestDistance = distance; best = i; }
                 }
+
+                if (best < 0)
+                {
+                    Projectile.Kill();
+                    return;
+                }
+
+                Projectile.ai[2] = best + 1;
             }
             else
             {
@@ -225,6 +230,7 @@ namespace CTG2.Content.Classes
                 Projectile.velocity = Vector2.Lerp(Projectile.velocity, desired, 0.25f);
             }
 
+            Sparks:
             // The totem blessing's own sparks, thicker along the bolt.
             for (int i = 0; i < 2; i++)
             {

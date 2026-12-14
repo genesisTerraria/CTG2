@@ -84,8 +84,37 @@ public class ProjectileOverrides : GlobalProjectile
     }
 
 
+    // Nebula Arcanum and the Electrosphere: mobs get the same 40 ticks between hits from one shot that players do (vanilla uses 8, and 20 for the
+    // Nebula sub-shots; the Electrosphere only has a 8-tick immunity shared with everything else the player hits with).
+    // The vanilla value is written after the hit hooks run, so the hit is noted here and the longer wait applied on the next tick.
+    const int NebulaMobHitCooldown = 40;
+    bool[] m_NebulaPending;
+
+    public override void OnHitNPC(Projectile projectile, NPC target, NPC.HitInfo hit, int damageDone)
+    {
+        if (projectile.type == ProjectileID.NebulaArcanum || projectile.type == ProjectileID.NebulaArcanumSubshot || projectile.type == ProjectileID.Electrosphere)
+        {
+            m_NebulaPending ??= new bool[Main.maxNPCs];
+            m_NebulaPending[target.whoAmI] = true;
+        }
+
+        // Javelins daze mobs as well as players (1 second).
+        if (projectile.type == ProjectileID.JavelinFriendly && !target.friendly && !target.townNPC)
+            target.AddBuff(BuffID.Dazed, 60);
+    }
+
     public override void AI(Projectile projectile)
     {
+        if (m_NebulaPending != null)
+        {
+            for (int i = 0; i < m_NebulaPending.Length; i++)
+            {
+                if (!m_NebulaPending[i]) continue;
+                m_NebulaPending[i] = false;
+                projectile.localNPCImmunity[i] = NebulaMobHitCooldown;
+            }
+        }
+
         Player player = Main.LocalPlayer;
         // if (projectile.type == 280)
         // {
@@ -319,6 +348,20 @@ public class ProjectileOverrides : GlobalProjectile
 
     public override void OnSpawn(Projectile projectile, IEntitySource source)
     {
+        // Spears hit each mob once per thrust. Without this a mob's 10-tick hit immunity ends mid-thrust and the naginata hits twice
+        // (players are protected by the projectile's own 40-tick player immunity).
+        if (projectile.type == ProjectileID.Electrosphere)
+            projectile.usesLocalNPCImmunity = true; // so the wait set in AI below is checked per shot (the hit cooldown itself is not used)
+
+        if (projectile.type == ProjectileID.CobaltNaginata || projectile.type == ModContent.ProjectileType<PolearmProjectile>()
+         || projectile.type == ProjectileID.ShadowFlame // the Black Mage's doll: it hit the same mob again every 10 ticks
+         || projectile.type == ProjectileID.DD2PhoenixBowShot // the Phoenix's phantom: same
+         || projectile.type == ProjectileID.TheRottedFork) // the Rotted Fork's spear: same
+        {
+            projectile.usesLocalNPCImmunity = true;
+            projectile.localNPCHitCooldown = -1;
+        }
+
         if (projectile.type == 700) // Ghast
         {
             projectile.scale = 0f;
@@ -394,6 +437,7 @@ public class ModifyHurtModPlayer : ModPlayer
                 && flail.IsSpinning)
             {
                 modifiers.SourceDamage *= 0.5f;
+                modifiers.Knockback *= 0f; // no knockback while spinning
             }
         }
     }

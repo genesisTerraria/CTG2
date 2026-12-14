@@ -41,6 +41,7 @@ namespace CTG2.Content.Commands
         public static void Set(bool value)
         {
             Enabled = value;
+            ModContent.GetInstance<global::CTG2.CTG2>().Logger.Info($"[TestMode] set to {value}");   // so the log shows when it flipped
 
             if (Main.netMode == NetmodeID.Server)
             {

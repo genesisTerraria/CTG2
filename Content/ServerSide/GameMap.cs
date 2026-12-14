@@ -237,9 +237,10 @@ public class GameMap
         {
             // Calculate the 200x150 sections affected by this map load
             int sectionX1 = startX / 200;
-            int sectionX2 = (startX + mapWidth) / 200;
+            // The last tile is startX + mapWidth - 1: without the - 1 a map ending exactly on a section line reached one section too far.
+            int sectionX2 = Math.Min((startX + mapWidth - 1) / 200, Main.maxSectionsX - 1);
             int sectionY1 = startY / 150;
-            int sectionY2 = (startY + mapHeight) / 150;
+            int sectionY2 = Math.Min((startY + mapHeight - 1) / 150, Main.maxSectionsY - 1);
 
         for (int sx = sectionX1; sx <= sectionX2; sx++)
         {

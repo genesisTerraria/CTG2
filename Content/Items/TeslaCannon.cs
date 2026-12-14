@@ -21,6 +21,7 @@ namespace CTG2.Content.Items
             Item.damage = 31;              // heavier since it's now a single hit, not sustained DPS
             Item.DamageType = DamageClass.Magic;
             Item.crit = 0;
+            Item.knockBack = 4f;
             Item.mana = 6;
             Item.scale = 0.8f;
             Item.useTime = 20;             // slow, deliberate railgun cadence

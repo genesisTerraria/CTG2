@@ -84,6 +84,8 @@ public class BetaMobGlobal : GlobalNPC
 
         // Immune to every buff, but not to debuffs (poison, fire, slow and the rest do work on them).
         for (int i = 0; i < npc.buffImmune.Length; i++) npc.buffImmune[i] = !Main.debuff[i];
+        npc.buffImmune[BuffID.ShadowFlame] = true; // the Black Mage's doll doesn't set mobs on fire
+        npc.buffImmune[BuffID.Poisoned] = true;
     }
 
     /// <summary>

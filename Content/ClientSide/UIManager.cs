@@ -783,6 +783,25 @@ public class UIManager : ModSystem
                 }
             }
 
+            // A totem is alive: a pulsing green frame around the icon and a thin bar under it for the totem's remaining time.
+            Terraria.NPC aliveTotem = tikiPlayer.Totem;
+            if (aliveTotem != null)
+            {
+                Texture2D pixel = TextureAssets.MagicPixel.Value;
+                float pulse = 0.5f + 0.5f * (float)Math.Sin(Main.GlobalTimeWrappedHourly * 4f);
+                Color frame = new Color(110, 255, 120) * (0.55f + 0.45f * pulse);
+                Rectangle outer = new Rectangle(destRect.X - 3, destRect.Y - 3, iconSize + 6, iconSize + 6);
+                Main.spriteBatch.Draw(pixel, new Rectangle(outer.X, outer.Y, outer.Width, 2), frame);
+                Main.spriteBatch.Draw(pixel, new Rectangle(outer.X, outer.Bottom - 2, outer.Width, 2), frame);
+                Main.spriteBatch.Draw(pixel, new Rectangle(outer.X, outer.Y, 2, outer.Height), frame);
+                Main.spriteBatch.Draw(pixel, new Rectangle(outer.Right - 2, outer.Y, 2, outer.Height), frame);
+
+                float life = Math.Clamp(global::CTG2.Content.Classes.TikiTotem.LifetimeLeft(aliveTotem) / global::CTG2.Content.Classes.TikiTotem.MaxLifetimeTicks, 0f, 1f);
+                Rectangle bar = new Rectangle(outer.X, outer.Bottom + 2, outer.Width, 3);
+                Main.spriteBatch.Draw(pixel, bar, Color.Black * 0.6f);
+                Main.spriteBatch.Draw(pixel, new Rectangle(bar.X, bar.Y, (int)(bar.Width * life), bar.Height), new Color(110, 255, 120));
+            }
+
             centerX += 48;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
         }
