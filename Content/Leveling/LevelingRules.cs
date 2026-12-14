@@ -76,6 +76,13 @@ public static class LevelingRules
     /// <summary>A contributor only counts toward the pool bonus if they hold at least this share of the total credit.</summary>
     public const float MinShareForPoolBonus = 0.1f;
     public const float CatchUpPerLevel = 0.1f;
+    /// <summary>
+    /// Early-game rush: a kill is worth less the lower the victim's own level is, whatever the killer's level. A level 1 victim pays this
+    /// fraction of the normal amount, rising evenly to the full amount at <see cref="FullValueLevel"/>. Applied after the catch-up clamp,
+    /// so it is not cancelled by it.
+    /// </summary>
+    public const float LowLevelFloor = 0.2f;
+    public const int FullValueLevel = 6;
     /// <summary>Respawn seconds that give a x1.0 multiplier, and how much the multiplier drops per extra second.</summary>
     public const float NeutralRespawnSeconds = 10f;
     public const float RespawnMultiplierPerSecond = 0.2f;
@@ -102,6 +109,10 @@ public static class LevelingRules
     /// <summary>Catch-up: killing someone above your own level pays more, below pays less.</summary>
     public static float CatchUpMultiplier(int victimLevel, int contributorLevel) =>
         1f + CatchUpPerLevel * (victimLevel - contributorLevel);
+
+    /// <summary>XP multiplier for the victim's own level: <see cref="LowLevelFloor"/> at level 1 up to 1.0 at <see cref="FullValueLevel"/>.</summary>
+    public static float VictimLevelMultiplier(int victimLevel) =>
+        LowLevelFloor + (1f - LowLevelFloor) * Math.Clamp((victimLevel - 1) / (float)(FullValueLevel - 1), 0f, 1f);
 
     public static float ClampMultiplier(float multiplier) => Math.Clamp(multiplier, MinMultiplier, MaxMultiplier);
 }
