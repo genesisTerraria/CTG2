@@ -6,7 +6,7 @@ using Terraria.ModLoader;
 namespace CTG2.Content.Buffs
 {
     /// <summary>
-    /// The Tiki Priest's jungle drums, 3 seconds. The effects themselves (+25% move speed, 15% faster use and mana regeneration) live in
+    /// The Tiki Priest's jungle drums, 4 seconds, restarted by every kill or assist. The effects themselves (+25% move speed, 15% faster use and mana regeneration) live in
     /// TikiPlayer and TikiWeapons; this buff marks them on and beats out a ring of green sparks three times a second.
     /// Named to sort after "Wellspring" (see Wildvenom).
     /// </summary>

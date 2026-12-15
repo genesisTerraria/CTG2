@@ -494,7 +494,7 @@ Configs: {
 		}
 
 		EnabledTikiTotemRangeRing: {
-			Tooltip: If enabled, Tiki Totems show a green ring marking their buff range.
+			Tooltip: If enabled, Tiki Totems show a ring in their team's colour marking their buff range.
 			Label: Tiki Totem Range Ring
 		}
 	}

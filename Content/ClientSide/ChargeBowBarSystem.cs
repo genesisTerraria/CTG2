@@ -8,6 +8,8 @@ using Terraria.GameContent;
 using Terraria.ModLoader;
 using Terraria.UI;
 using CTG2.Content.Classes;
+using CTG2.Content.Items;
+using CTG2.Content.Items.ModifiedWeps;
 
 namespace CTG2.Content.ClientSide;
 
@@ -78,6 +80,15 @@ public class ChargeBowBarSystem : ModSystem
         if (tiki.IsTiki)
         {
             DrawProgressBar(player, tiki.Nature, row++, new Color(20, 60, 25, 160), new Color(70, 190, 80, 210), new Color(170, 255, 120, 230), TikiPlayer.TotemMinNature);
+        }
+
+        // Alchemist: the Space Splitter's cooldown fills up and the bar goes away once the splitter is ready again.
+        if (player.HasItem(ModContent.ItemType<SpaceSplitter>()))
+        {
+            long since = (long)Main.GameUpdateCount - player.GetModPlayer<CooldownPlayer>().splitterLastUsedCounter;
+            float ready = since / (float)CooldownPlayer.SplitterDelayTicks;
+            if (ready < 1f)
+                DrawProgressBar(player, Math.Max(0f, ready), row++, new Color(20, 45, 70, 160), new Color(90, 200, 255, 210), new Color(170, 235, 255, 230), 0f);
         }
 
         return true;

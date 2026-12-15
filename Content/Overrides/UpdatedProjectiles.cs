@@ -66,24 +66,6 @@ public class ProjectileOverrides : GlobalProjectile
         return true;
     }
 
-    public override void ModifyHitPlayer(Projectile projectile, Player target, ref Player.HurtModifiers modifiers)
-    {
-        if (projectile.type == ProjectileID.EmeraldBolt || projectile.type == ModContent.ProjectileType<SpaceSplitterProjectile>()
-         || projectile.type == ModContent.ProjectileType<SittingDuckBobber>() || projectile.type == ProjectileID.ThunderSpearShot
-         || projectile.type == ProjectileID.Electrosphere || projectile.type == ProjectileID.ElectrosphereMissile
-         || projectile.type == ProjectileID.ChlorophyteOrb)
-        {
-            target.noKnockback = true;
-
-            var mod = ModContent.GetInstance<CTG2.CTG2>();
-            ModPacket resultPacket = mod.GetPacket();
-            resultPacket.Write((byte)MessageType.SetNoKnockback);
-            resultPacket.Write(target.whoAmI);
-            resultPacket.Send();
-        }
-    }
-
-
     // Nebula Arcanum and the Electrosphere: mobs get the same 40 ticks between hits from one shot that players do (vanilla uses 8, and 20 for the
     // Nebula sub-shots; the Electrosphere only has a 8-tick immunity shared with everything else the player hits with).
     // The vanilla value is written after the hit hooks run, so the hit is noted here and the longer wait applied on the next tick.
@@ -423,9 +405,19 @@ public class ModifyHurtModPlayer : ModPlayer
         return base.CanHitPvpWithProj(proj, target);
     }
 
+    /// <summary>Projectiles that never knock a player back. Checked on the victim's own client, against the hit's own damage source, so it needs no packet.</summary>
+    private static bool NoKnockbackProjectile(int type)
+        => type == ProjectileID.EmeraldBolt || type == ModContent.ProjectileType<SpaceSplitterProjectile>()
+        || type == ModContent.ProjectileType<SittingDuckBobber>() || type == ProjectileID.ThunderSpearShot
+        || type == ProjectileID.Electrosphere || type == ProjectileID.ElectrosphereMissile
+        || type == ProjectileID.ChlorophyteOrb;
+
     public override void ModifyHurt(ref Player.HurtModifiers modifiers)
     {
         var source = modifiers.DamageSource;
+
+        if (NoKnockbackProjectile(source.SourceProjectileType))
+            modifiers.Knockback *= 0f;
 
         if (source.SourceProjectileLocalIndex >= 0 && source.SourceProjectileLocalIndex < Main.maxProjectiles)
         {

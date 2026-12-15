@@ -63,17 +63,18 @@ namespace CTG2.Content.Classes
                 chip.noGravity = false;
             }
 
-            // The blessing flaring outward: a ring of green, and a burst inside it.
+            // The blessing flaring outward: a ring in the team's colour, and a burst inside it.
+            int teamDust = TeamDust((int)npc.ai[0]);
             for (int i = 0; i < 36; i++)
             {
                 Vector2 direction = (MathHelper.TwoPi * i / 36f).ToRotationVector2();
-                Dust ring = Dust.NewDustPerfect(center + direction * 8f, DustID.GemEmerald, direction * 5.5f, 100, default, 1.7f);
+                Dust ring = Dust.NewDustPerfect(center + direction * 8f, teamDust, direction * 5.5f, 100, default, 1.7f);
                 ring.noGravity = true;
             }
 
             for (int i = 0; i < 24; i++)
             {
-                Dust burst = Dust.NewDustPerfect(center, DustID.GemEmerald, Main.rand.NextVector2Circular(4f, 4f), 120, default, Main.rand.NextFloat(1.1f, 1.8f));
+                Dust burst = Dust.NewDustPerfect(center, teamDust, Main.rand.NextVector2Circular(4f, 4f), 120, default, Main.rand.NextFloat(1.1f, 1.8f));
                 burst.noGravity = true;
             }
 
@@ -100,7 +101,7 @@ namespace CTG2.Content.Classes
         private float frameCount = 0;
         private float firstFrame = 0;
         private int totemTeam = 0;
-        private int maxHP = 200;
+        private int maxHP = 120;
 
 
         // The glow when the owner fires: how many frames are left, which colour, and the last firing counter seen in ai[2].
@@ -138,7 +139,102 @@ namespace CTG2.Content.Classes
         /// <summary>The most a totem can last: 30 seconds, for a Tiki who spent a full bar of nature energy.</summary>
         public const int MaxLifetimeTicks = 30 * 60;
 
-        /// <summary>Server: marks a freshly spawned totem as <paramref name="owner"/>'s. It lasts <paramref name="percent"/> / 100 of 30 seconds and starts with that share of its 200 health, then destroys itself.</summary>
+        // ---- The throw ----
+        /// <summary>How far a totem is thrown from its owner at most: 10 blocks.</summary>
+        public const float MaxThrowPixels = 10f * 16f;
+        private const float ThrowSpeed = 20f * 16f / 60f;   // 20 blocks a second, in pixels per tick: the longest throw takes half a second
+        private const int MaxFlightTicks = (int)(MaxThrowPixels / ThrowSpeed) + 2;
+
+        /// <summary>Server: ticks of flight left. Only the server counts them; the clients are told where the totem is.</summary>
+        private int m_FlightTicks;
+
+        /// <summary>The colour a team's totem effects take (alpha 0, so they add light): red, blue, or the old green for no team.</summary>
+        public static Color TeamTint(int team) => team switch
+        {
+            1 => new Color(255, 80, 70, 0),
+            3 => new Color(80, 140, 255, 0),
+            _ => new Color(70, 240, 130, 0)
+        };
+
+        /// <summary>The gem dust that goes with <see cref="TeamTint"/>.</summary>
+        public static int TeamDust(int team) => team switch
+        {
+            1 => DustID.GemRuby,
+            3 => DustID.GemSapphire,
+            _ => DustID.GemEmerald
+        };
+
+        /// <summary>
+        /// Server: raises a new totem for <paramref name="owner"/> that flies from <paramref name="start"/> toward <paramref name="target"/>
+        /// (at most 10 blocks, stopping at the first solid tile). It exists, can be hit and can fire from the moment it leaves the hand.
+        /// </summary>
+        public static NPC Throw(int owner, int team, int percent, Vector2 start, Vector2 target)
+        {
+            if (owner < 0 || owner >= Main.maxPlayers || !Main.player[owner].active) return null;
+
+            int index = NPC.NewNPC(Main.player[owner].GetSource_Misc("TikiTotemThrow"), (int)start.X, (int)start.Y, ModContent.NPCType<TikiTotem>(), 0, team);
+            if (index < 0 || index >= Main.maxNPCs) return null;
+
+            NPC npc = Main.npc[index];
+            Claim(npc, owner, percent);
+            Launch(npc, start, target);
+            return npc;
+        }
+
+        /// <summary>Server: the owner's live totem flies again from the owner to a new spot; its health and remaining lifetime stay as they are.</summary>
+        public static void Resummon(int owner, Vector2 start, Vector2 target)
+        {
+            if (owner < 0 || owner >= Main.maxPlayers || !Main.player[owner].active || Main.player[owner].dead) return;
+
+            int type = ModContent.NPCType<TikiTotem>();
+            for (int i = 0; i < Main.maxNPCs; i++)
+            {
+                NPC npc = Main.npc[i];
+                if (!npc.active || npc.type != type || npc.life <= 0 || OwnerOf(npc) != owner) continue;
+
+                Launch(npc, start, target);
+                return;
+            }
+        }
+
+        /// <summary>Puts the totem at <paramref name="start"/> and sets it flying toward <paramref name="target"/>, clipped to the throw range and to the first solid tile.</summary>
+        private static void Launch(NPC npc, Vector2 start, Vector2 target)
+        {
+            npc.Center = start;
+            npc.velocity = Vector2.Zero;
+
+            Vector2 delta = target - start;
+            float wanted = delta.Length();
+            if (npc.ModNPC is TikiTotem totem && wanted >= 1f)
+            {
+                Vector2 direction = delta / wanted;
+                float distance = ClearDistance(npc, start, direction, Math.Min(wanted, MaxThrowPixels));
+                int ticks = (int)Math.Ceiling(distance / ThrowSpeed);
+                if (ticks > 0)
+                {
+                    totem.m_FlightTicks = ticks;
+                    npc.velocity = direction * (distance / ticks);   // lands exactly on the last tick
+                }
+            }
+
+            npc.netUpdate = true;
+        }
+
+        /// <summary>How far a totem-sized box can travel from <paramref name="start"/> along <paramref name="direction"/> before it would overlap a solid tile.</summary>
+        private static float ClearDistance(NPC npc, Vector2 start, Vector2 direction, float max)
+        {
+            const float step = 4f;
+            Vector2 half = new Vector2(npc.width, npc.height) / 2f;
+            for (float distance = step; distance <= max; distance += step)
+            {
+                if (Collision.SolidCollision(start + direction * distance - half, npc.width, npc.height))
+                    return distance - step;
+            }
+
+            return max;
+        }
+
+        /// <summary>Server: marks a freshly spawned totem as <paramref name="owner"/>'s. It lasts <paramref name="percent"/> / 100 of 30 seconds and starts with that share of its 120 health, then destroys itself.</summary>
         public static void Claim(NPC npc, int owner, int percent)
         {
             npc.ai[1] = owner + 1;
@@ -283,6 +379,10 @@ namespace CTG2.Content.Classes
 
         public override void AI()
         {
+            // Clients normally glide an NPC from its old spot to a newly received position (netOffset, up to 800 pixels away). For a totem that
+            // is a lie: it was thrown or moved, and it must be drawn and fire from where it really is, so the glide is switched off.
+            NPC.netOffset = Vector2.Zero;
+
             // No health decay: it lasts a fixed time set when it was raised (ai[3] counts it down on every machine) and then destroys itself.
             // A totem nobody claimed gets the full time. The server (or a single player) ends it; clients see the kill.
             if (frameCount == 0 && NPC.ai[3] == 0f) NPC.ai[3] = MaxLifetimeTicks;
@@ -292,8 +392,32 @@ namespace CTG2.Content.Classes
                 return;
             }
 
-            // It stays exactly where it was raised.
-            NPC.velocity = Vector2.Zero;
+            // It stays exactly where it landed. Only the server counts a flight; the clients are sent where the totem is when it stops, and
+            // zero its speed themselves if that message is ever late, so it can never drift off.
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+            {
+                if (m_FlightTicks > 0)
+                {
+                    if (--m_FlightTicks == 0)
+                    {
+                        NPC.velocity = Vector2.Zero;
+                        NPC.netUpdate = true;
+                    }
+                }
+                else
+                {
+                    NPC.velocity = Vector2.Zero;
+                }
+            }
+            else if (NPC.velocity != Vector2.Zero)
+            {
+                if (++NPC.localAI[0] > MaxFlightTicks + 6)
+                    NPC.velocity = Vector2.Zero;
+            }
+            else
+            {
+                NPC.localAI[0] = 0f;
+            }
 
             TrackFiring();
             if (!Main.dedServ) SpawnAmbientEffects();
@@ -364,11 +488,11 @@ namespace CTG2.Content.Classes
             for (int i = 0; i < 16; i++)
             {
                 Vector2 velocity = Main.rand.NextVector2CircularEdge(1f, 1f) * Main.rand.NextFloat(2f, 5f);
-                Dust dust = Dust.NewDustPerfect(NPC.Center, flashSpore ? DustID.GemSapphire : DustID.GemEmerald, velocity, 100, default, 1.5f);
+                Dust dust = Dust.NewDustPerfect(NPC.Center, flashSpore ? DustID.GemSapphire : TeamDust((int)NPC.ai[0]), velocity, 100, default, 1.5f);
                 dust.noGravity = true;
             }
 
-            Lighting.AddLight(NPC.Center, flashSpore ? new Vector3(0.3f, 0.6f, 1.2f) : new Vector3(0.3f, 1.2f, 0.5f));
+            Lighting.AddLight(NPC.Center, flashSpore ? new Vector3(0.3f, 0.6f, 1.2f) : TeamTint((int)NPC.ai[0]).ToVector3() * 1.2f);
         }
 
         /// <summary>Motes of green light rising out of the ground at the edge of the aura, and a few drifting up the totem.</summary>
@@ -378,7 +502,7 @@ namespace CTG2.Content.Classes
             {
                 float angle = Main.rand.NextFloat(MathHelper.TwoPi);
                 float radius = AuraRadiusPixels * Main.rand.NextFloat(0.55f, 1f);
-                Dust mote = Dust.NewDustPerfect(NPC.Center + angle.ToRotationVector2() * radius, DustID.GemEmerald, new Vector2(0f, -Main.rand.NextFloat(0.3f, 0.9f)), 150, default, Main.rand.NextFloat(0.7f, 1.1f));
+                Dust mote = Dust.NewDustPerfect(NPC.Center + angle.ToRotationVector2() * radius, TeamDust((int)NPC.ai[0]), new Vector2(0f, -Main.rand.NextFloat(0.3f, 0.9f)), 150, default, Main.rand.NextFloat(0.7f, 1.1f));
                 mote.noGravity = true;
                 mote.fadeIn = 0.6f;
             }
@@ -394,25 +518,32 @@ namespace CTG2.Content.Classes
 
             if (frameCount % 9 == 0)
             {
-                Dust spark = Dust.NewDustPerfect(NPC.Center + new Vector2(Main.rand.NextFloat(-9f, 9f), 12f), DustID.GemEmerald, new Vector2(0f, -0.8f), 120, default, 0.9f);
+                Dust spark = Dust.NewDustPerfect(NPC.Center + new Vector2(Main.rand.NextFloat(-9f, 9f), 12f), TeamDust((int)NPC.ai[0]), new Vector2(0f, -0.8f), 120, default, 0.9f);
                 spark.noGravity = true;
             }
 
-            Lighting.AddLight(NPC.Center, 0.12f, 0.5f, 0.2f);
+            Lighting.AddLight(NPC.Center, TeamTint((int)NPC.ai[0]).ToVector3() * 0.5f);
+
+            // A short trail while it is thrown.
+            if (NPC.velocity != Vector2.Zero)
+            {
+                Dust trail = Dust.NewDustPerfect(NPC.Center, TeamDust((int)NPC.ai[0]), -NPC.velocity * 0.2f, 120, default, 1.2f);
+                trail.noGravity = true;
+            }
         }
 
 
         public override void PostDraw(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
         {
             if (ModContent.GetInstance<CTG2Config>().EnabledTikiTotemRangeRing)
-                TotemFx.DrawAura(spriteBatch, NPC.Center - screenPos, AuraRadiusPixels, frameCount);
+                TotemFx.DrawAura(spriteBatch, NPC.Center - screenPos, AuraRadiusPixels, frameCount, TeamTint((int)NPC.ai[0]));
 
-            TotemFx.DrawGlow(spriteBatch, NPC.Center - screenPos, 46f + 4f * MathF.Sin(frameCount * 0.05f), new Color(60, 255, 120, 0) * 0.35f);
+            TotemFx.DrawGlow(spriteBatch, NPC.Center - screenPos, 46f + 4f * MathF.Sin(frameCount * 0.05f), TeamTint((int)NPC.ai[0]) * 0.35f);
 
             if (flashFrames > 0)
             {
                 float t = flashFrames / (float)FlashDuration;
-                Color flash = flashSpore ? new Color(70, 170, 255, 0) : new Color(90, 255, 130, 0);
+                Color flash = flashSpore ? new Color(70, 170, 255, 0) : TeamTint((int)NPC.ai[0]);
                 TotemFx.DrawGlow(spriteBatch, NPC.Center - screenPos, 40f + 90f * (1f - t), flash * (0.9f * t));
                 TotemFx.DrawGlow(spriteBatch, NPC.Center - screenPos, 26f + 30f * (1f - t), Color.White with { A = 0 } * (0.5f * t));
             }

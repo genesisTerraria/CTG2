@@ -35,6 +35,13 @@ namespace CTG2.Content.Items
         public override float GrappleRange() => 25 * 16f;
         private const float RetractSpeed = 24f;
 
+        public override void SetStaticDefaults()
+        {
+            // It copies the Queen Slime hook's behaviour (aiStyle 7), which would make it count as a grappling hook: the hook key would pick it
+            // up and start its cooldown without firing. It is a thrown weapon, not a hook, so it is taken back out of the hook list.
+            Main.projHook[Type] = false;
+        }
+
         public override void SetDefaults()
         {
             Projectile.CloneDefaults(ProjectileID.QueenSlimeHook);

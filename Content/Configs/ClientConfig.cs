@@ -44,7 +44,7 @@ namespace CTG2.Content.Configs
         public bool EnabledLocalPlayerTeamOutline;
 
         [Label("Tiki Totem Range Ring")]
-        [Tooltip("If enabled, Tiki Totems show a green ring marking their buff range.")]
+        [Tooltip("If enabled, Tiki Totems show a ring in their team's colour marking their buff range.")]
         [DefaultValue(true)]
         public bool EnabledTikiTotemRangeRing;
 

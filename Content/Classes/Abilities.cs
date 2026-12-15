@@ -1653,8 +1653,10 @@ namespace CTG2.Content
                         break;
 
                     case 14:
-                        SetCooldown(15);
-                        Player.GetModPlayer<TikiPlayer>().CastDrums();
+                        // The totem has no cooldown of its own: nature energy gates it (and holding the key controls the one that is up).
+                        // A fresh throw does hold the resummon back for the same time a resummon would.
+                        if (Player.GetModPlayer<TikiPlayer>().TrySpawnTotem())
+                            SetCooldown2(TikiPlayer.ResummonCooldownSeconds);
 
                         break;
 
@@ -1724,8 +1726,9 @@ namespace CTG2.Content
                         MinerOnUse2();
                         break;
                     case 14:
-                        // The totem has no cooldown of its own: nature energy gates it (and holding the key controls the one that is up).
-                        Player.GetModPlayer<TikiPlayer>().TrySpawnTotem();
+                        // Throws the live totem again; costs a little nature energy (and fails quietly without it).
+                        if (Player.GetModPlayer<TikiPlayer>().TryResummon())
+                            SetCooldown2(TikiPlayer.ResummonCooldownSeconds);
                         break;
                     case 15:
                         SetCooldown2(10);

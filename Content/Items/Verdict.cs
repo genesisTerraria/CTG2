@@ -13,7 +13,7 @@ namespace CTG2.Content.Items
 {
     /// <summary>
     /// The Paladin's weapon. Left click: a spear thrust that can be charged for up to 0.4 seconds (22 to 32 damage).
-    /// Right click: after every third spear hit, one heavy overhead "judgment" hammer swing (35 damage, and it restores shield health on a player hit).
+    /// Right click: after every third spear hit, one heavy overhead "judgment" hammer swing (36 damage, and each player it hits takes 2 seconds off Avalon's cooldown).
     /// The spear and hammer each have their own cooldown, so they can be chained. The swings themselves are the two projectiles below.
     /// </summary>
     public class Verdict : ModItem
@@ -21,7 +21,7 @@ namespace CTG2.Content.Items
         public const int SpearBaseDamage = 24;
         public const float SpearFullChargeDamage = 32f;
         public const float HammerDamage = 36f;
-        public const float HammerShieldRestore = 15f;
+        public const int HammerAvalonCooldownCut = 2 * 60;   // ticks off Avalon's cooldown per player hit
 
         public override string Texture => "Terraria/Images/Item_3836"; // the spear's icon
 
@@ -531,11 +531,13 @@ namespace CTG2.Content.Items
                 ApplyHitEffect(target.Center);
         }
 
-        /// <summary>On-hit effect: the shield recovers some health (the owner's client only).</summary>
+        /// <summary>On-hit effect: Avalon's cooldown shrinks by 2 seconds (the owner's client only).</summary>
         public static void ApplyHitEffect(Vector2 position)
         {
-            var shield = Main.LocalPlayer.GetModPlayer<PaladinShieldPlayer>();
-            shield.Health = Math.Min(PaladinShieldPlayer.MaxHealth, shield.Health + Verdict.HammerShieldRestore);
+            // Stops at 1 (not 0) so the ability-ready sound still plays when the cut finishes the cooldown.
+            var abilities = Main.LocalPlayer.GetModPlayer<global::CTG2.Content.Abilities>();
+            if (abilities.cooldown2 > 1)
+                abilities.cooldown2 = Math.Max(1, abilities.cooldown2 - Verdict.HammerAvalonCooldownCut);
 
             for (int i = 0; i < 14; i++)
             {
