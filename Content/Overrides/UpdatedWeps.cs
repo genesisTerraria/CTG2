@@ -29,6 +29,8 @@ namespace CTG2.Content.Items.ModifiedWeps
         public long hellwingLastUsedCounter;
         public long umbrellaLastUsedCounter;
         public long splitterLastUsedCounter;
+        /// <summary>Ticks between Space Splitter uses; also read by the cooldown bar under the Alchemist.</summary>
+        public const uint SplitterDelayTicks = 5 * 60;
         public long blowgunLastUsedCounter;
         public long particleLastUsedCounter;
     }
@@ -88,7 +90,7 @@ namespace CTG2.Content.Items.ModifiedWeps
         private uint geodeDelay = 60;
         private uint geodeLastUsedCounter = 0;
 
-        private uint splitterDelay = 5 * 60;
+        private uint splitterDelay = CooldownPlayer.SplitterDelayTicks;
 
         bool playedAnchorSound = true;
         bool playedUmbrellaSound = true;
@@ -641,7 +643,6 @@ namespace CTG2.Content.Items.ModifiedWeps
                 if (Main.GameUpdateCount - geodeLastUsedCounter >= geodeDelay)
                 {
                     geodeLastUsedCounter = Main.GameUpdateCount;
-                    mPlayer.splitterLastUsedCounter = Math.Max(Main.GameUpdateCount - 5 * 60 + 25, mPlayer.splitterLastUsedCounter);
 
                     return true;
                 }

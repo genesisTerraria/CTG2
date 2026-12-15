@@ -234,12 +234,12 @@ namespace CTG2.Content.Classes
             // The totem blessing's own sparks, thicker along the bolt.
             for (int i = 0; i < 2; i++)
             {
-                Dust dust = Dust.NewDustDirect(Projectile.position, Projectile.width, Projectile.height, DustID.GemEmerald, 0f, 0f, 150, Color.Green, 1.6f);
+                Dust dust = Dust.NewDustDirect(Projectile.position, Projectile.width, Projectile.height, TikiTotem.TeamDust(owner.team), 0f, 0f, 150, default, 1.6f);
                 dust.noGravity = true;
                 dust.velocity *= 0.4f;
             }
 
-            Lighting.AddLight(Projectile.Center, 0.2f, 0.7f, 0.3f);
+            Lighting.AddLight(Projectile.Center, TikiTotem.TeamTint(owner.team).ToVector3() * 0.7f);
 
             // It gives itself up to the first ally it touches, on the owner's client.
             if (Projectile.owner == Main.myPlayer)
@@ -259,7 +259,7 @@ namespace CTG2.Content.Classes
         {
             for (int i = 0; i < 10; i++)
             {
-                Dust dust = Dust.NewDustPerfect(Projectile.Center, DustID.GemEmerald, Main.rand.NextVector2Circular(3f, 3f), 120, Color.LightGreen, 1.3f);
+                Dust dust = Dust.NewDustPerfect(Projectile.Center, TikiTotem.TeamDust(Main.player[Projectile.owner].team), Main.rand.NextVector2Circular(3f, 3f), 120, default, 1.3f);
                 dust.noGravity = true;
             }
         }

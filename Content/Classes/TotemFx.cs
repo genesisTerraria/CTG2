@@ -72,9 +72,8 @@ namespace CTG2.Content.Classes
         }
 
         /// <summary>The totem's range marker.</summary>
-        public static void DrawAura(SpriteBatch spriteBatch, Vector2 center, float radius, float frame)
+        public static void DrawAura(SpriteBatch spriteBatch, Vector2 center, float radius, float frame, Color tint)
         {
-            Color tint = new Color(70, 240, 130, 0);
             float pulse = 0.85f + 0.15f * MathF.Sin(frame * 0.05f);
 
             Texture2D disc = Disc;

@@ -186,7 +186,9 @@ namespace CTG2
         GrantAvalon = 144,      // client to server to one client: a Paladin's Avalon bolt reached this teammate (byte target)
         SyncTestMode = 145,     // server to all clients: whether /testmode is on
         PaladinDash = 146,      // client to server to the other clients: a Paladin's shield bash dash (active, velocity, position)
-        TikiTotemSpend = 147    // client to server: a Tiki Priest fired a bolt from their totem (npc index, its cost in hundredths of a percent of the totem's maximum health, whether it was the spore cloud)
+        TikiTotemSpend = 147,   // client to server: a Tiki Priest fired a bolt from their totem (npc index, its cost in hundredths of a percent of the totem's maximum health, whether it was the spore cloud)
+        TikiThrowTotem = 148,   // client to server: a Tiki Priest throws a new totem (start, target, team, percent of full health and lifetime)
+        TikiResummonTotem = 149 // client to server: a Tiki Priest throws their live totem again (start, target)
     }
 
     public class CTG2 : Mod
@@ -752,23 +754,6 @@ namespace CTG2
                         resultPacket.Write(resultMessage);
                         resultPacket.Send(whoAmI);
                     }
-                    break;
-                }
-
-                case (byte)MessageType.SetNoKnockback:
-                {
-                    int index = reader.ReadInt32();
-
-                    Main.player[index].noKnockback = true;
-
-                    if (Main.netMode == NetmodeID.Server)
-                    {
-                        ModPacket kbPacket = mod.GetPacket();
-                        kbPacket.Write((byte)MessageType.SetNoKnockback);
-                        kbPacket.Write(index);
-                        kbPacket.Send(-1);
-                    }
-
                     break;
                 }
 
@@ -1907,6 +1892,26 @@ namespace CTG2
                     if (totemIndex < 0 || totemIndex >= Main.maxNPCs) break;
 
                     TikiTotem.Spend(Main.npc[totemIndex], whoAmI, basisPoints, spore);
+                    break;
+                }
+                case (byte)MessageType.TikiThrowTotem:
+                {
+                    Vector2 throwStart = reader.ReadVector2();
+                    Vector2 throwTarget = reader.ReadVector2();
+                    int throwTeam = reader.ReadInt32();
+                    int throwPercent = reader.ReadInt32();
+                    if (Main.netMode != NetmodeID.Server) break;
+
+                    TikiTotem.Throw(whoAmI, throwTeam, throwPercent, throwStart, throwTarget);
+                    break;
+                }
+                case (byte)MessageType.TikiResummonTotem:
+                {
+                    Vector2 resummonStart = reader.ReadVector2();
+                    Vector2 resummonTarget = reader.ReadVector2();
+                    if (Main.netMode != NetmodeID.Server) break;
+
+                    TikiTotem.Resummon(whoAmI, resummonStart, resummonTarget);
                     break;
                 }
                 case (byte)MessageType.SyncPaladinShield:

@@ -20,7 +20,9 @@ namespace CTG2.Content.Classes
         // ---- Nature energy ----
         public const float NaturePerOrbHit = 0.15f;
         public const float NaturePerSecond = 0.01f;
-        public const float TotemMinNature = 0.5f;
+        public const float TotemMinNature = 0.2f;        // 20% of the bar: a totem that holds exactly one full bolt
+        public const float ResummonNature = 0.05f;       // what throwing the live totem again costs
+        public const int ResummonCooldownSeconds = 5;
 
         // ---- Blowgun ----
         public const float VenomSeconds = 3.5f;       // how long the jungle venom lasts
@@ -36,11 +38,12 @@ namespace CTG2.Content.Classes
         private const int SporeDamage = 31;
         private const float SporeKnockback = 2.5f;
         // The cloud slows by 4% a tick, so from this speed it has covered the totem's aura radius (14 blocks) by the end of its second.
-        public const float ReachBlocks = 20f;   // how far from the totem its shots reach: the spore cloud's range and where a heal bolt may pick a target
-        private static readonly float SporeSpeed = ReachBlocks * 16f * 0.04f / (1f - MathF.Pow(0.96f, 60f));
+        public const float ReachBlocks = 20f;   // how far from the totem a heal bolt may pick a target
+        public const float SporeReachBlocks = 30f;   // the spore cloud's own range (the heal bolt keeps ReachBlocks)
+        private static readonly float SporeSpeed = SporeReachBlocks * 16f * 0.04f / (1f - MathF.Pow(0.96f, 60f));
 
-        // ---- Jungle drums ----
-        public const int DrumsTicks = 3 * 60;
+        // ---- Jungle drums: a passive, earned by kills and assists ----
+        public const int DrumsTicks = 4 * 60;   // the same for a kill and an assist
         public const float DrumsMoveSpeed = 0.25f;
         public const float DrumsUseTimeFactor = 0.85f;
         public const float DrumsManaRegen = 1.15f;
@@ -101,10 +104,10 @@ namespace CTG2.Content.Classes
         public bool Viewing => CanControl && TotemView;
 
         /// <summary>
-        /// True while clicks fire the totem's bolts and item use is off: the ability 2 key is held (in either view), or the totem view is on
-        /// (then the key is not needed).
+        /// True while clicks fire the totem's bolts and item use is off: the ability 1 key is held while a totem is up (in either view), or
+        /// the totem view is on (then the key is not needed). With a totem up, ability 1 has nothing else to do.
         /// </summary>
-        public bool Controlling => CanControl && (CTG2.Ability2Keybind.Current || TotemView);
+        public bool Controlling => CanControl && (CTG2.Ability1Keybind.Current || TotemView);
 
         /// <summary>True while the binoculars must stay shut: the totem's controls are in use.</summary>
         public static bool BlockBinoculars
@@ -137,14 +140,20 @@ namespace CTG2.Content.Classes
 
         public void AddNature(float amount) => Nature = MathHelper.Clamp(Nature + amount, 0f, 1f);
 
-        // ------------------------------------------------------------------ ability 1: jungle drums
+        // ------------------------------------------------------------------ passive: jungle drums
 
-        public void CastDrums()
+        /// <summary>The jungle drums, for <paramref name="ticks"/> ticks: earned by a kill, or an assist (see <see cref="TikiAssistTracker"/>).</summary>
+        public void GrantDrums(int ticks)
         {
-            Player.AddBuff(ModContent.BuffType<WildDrums>(), DrumsTicks);
+            // Every kill or assist starts the full time again (it does not stack), with the sound and burst each time.
+            int type = ModContent.BuffType<WildDrums>();
+            int index = Player.FindBuffIndex(type);
+            if (index >= 0) Player.buffTime[index] = ticks;
+            else Player.AddBuff(type, ticks);
+
             SoundEngine.PlaySound(SoundID.Item167, Player.Center);
 
-            // A ring of green sparks thrown out from the player.
+            // A ring of sparks thrown out from the player.
             for (int i = 0; i < 36; i++)
             {
                 Vector2 direction = (MathHelper.TwoPi * i / 36f).ToRotationVector2();
@@ -153,26 +162,72 @@ namespace CTG2.Content.Classes
             }
         }
 
-        // ------------------------------------------------------------------ ability 2: the totem
+        // ------------------------------------------------------------------ ability 1 / 2: throwing the totem
 
-        public void TrySpawnTotem()
+        /// <summary>Where a throw from the player toward the cursor ends: at the cursor if it is within 10 blocks, else 10 blocks out (the server also stops it at the first solid tile).</summary>
+        private Vector2 ThrowTarget()
         {
-            if (!Local || !IsTiki || !CanSpawnTotem) return;
+            Vector2 toCursor = Main.MouseWorld - Player.Center;
+            float distance = toCursor.Length();
+            Vector2 direction = distance < 1f ? new Vector2(Player.direction, 0f) : toCursor / distance;
+            return Player.Center + direction * Math.Min(distance, TikiTotem.MaxThrowPixels);
+        }
+
+        /// <summary>Ability 1: throws a new totem toward the cursor, spending all the nature energy. Returns whether one was thrown.</summary>
+        public bool TrySpawnTotem()
+        {
+            if (!Local || !IsTiki || !CanSpawnTotem) return false;
 
             int percent = (int)Math.Round(Nature * 100f);
             Nature = 0f;
+            Vector2 start = Player.Center;
+            Vector2 target = ThrowTarget();
 
-            ModPacket packet = Mod.GetPacket();
-            packet.Write((byte)MessageType.RequestSpawnNpc);
-            packet.Write((int)Player.Center.X);
-            packet.Write((int)Player.Center.Y);
-            packet.Write(ModContent.NPCType<TikiTotem>());
-            packet.Write(Player.team);   // ai[0]: the totem's team
-            packet.Write(percent);       // how much of the 30 seconds it lasts, in percent
-            packet.Write(Player.whoAmI); // its owner
-            packet.Send();
+            if (Main.netMode == NetmodeID.SinglePlayer)
+            {
+                TikiTotem.Throw(Player.whoAmI, Player.team, percent, start, target);
+            }
+            else
+            {
+                ModPacket packet = Mod.GetPacket();
+                packet.Write((byte)MessageType.TikiThrowTotem);
+                packet.WriteVector2(start);
+                packet.WriteVector2(target);
+                packet.Write(Player.team);   // ai[0]: the totem's team
+                packet.Write(percent);       // how much of the 30 seconds and of the health it gets, in percent
+                packet.Send();
+            }
 
             SoundEngine.PlaySound(SoundID.DD2_DefenseTowerSpawn.WithVolumeScale(Main.soundVolume * 2f), Player.Center);
+            return true;
+        }
+
+        public bool CanResummon => Local && IsTiki && !Player.dead && !Player.ghost && Totem != null && Nature >= ResummonNature;
+
+        /// <summary>Ability 2: throws the live totem again from the player toward the cursor. It keeps its health and time left. Returns whether it was thrown.</summary>
+        public bool TryResummon()
+        {
+            if (!CanResummon) return false;
+
+            Nature = Math.Max(0f, Nature - ResummonNature);
+            Vector2 start = Player.Center;
+            Vector2 target = ThrowTarget();
+
+            if (Main.netMode == NetmodeID.SinglePlayer)
+            {
+                TikiTotem.Resummon(Player.whoAmI, start, target);
+            }
+            else
+            {
+                ModPacket packet = Mod.GetPacket();
+                packet.Write((byte)MessageType.TikiResummonTotem);
+                packet.WriteVector2(start);
+                packet.WriteVector2(target);
+                packet.Send();
+            }
+
+            SoundEngine.PlaySound(SoundID.Item8.WithPitchOffset(-0.2f).WithVolumeScale(Main.soundVolume * 1.5f), Player.Center);
+            return true;
         }
 
         /// <summary>Fires a bolt from the totem toward the cursor: the spore cloud (left click) or the heal bolt (right click).</summary>
@@ -311,6 +366,10 @@ namespace CTG2.Content.Classes
             {
                 m_ManaCount -= TicksPerMana * 100;
                 Player.statMana++;
+
+                // Vanilla plays its "mana full" sound from its own regen, which is off here, so it is played by hand.
+                if (Player.statMana >= Player.statManaMax2)
+                    SoundEngine.PlaySound(SoundID.MaxMana.WithVolumeScale(Main.soundVolume * 2f), Player.Center);
             }
         }
 
@@ -360,6 +419,46 @@ namespace CTG2.Content.Classes
         public override void PostUpdateEquips()
         {
             if (HasDrums) Player.moveSpeed += DrumsMoveSpeed;
+        }
+    }
+
+    /// <summary>
+    /// The jungle drums' trigger. Lives on every player (a victim's copy on the Tiki Priest's own client): it notes when the local Tiki Priest
+    /// last hurt this player, and when the player dies it gives the drums (4 seconds) for a kill or, if the Tiki Priest hit them in the last
+    /// 5 seconds, an assist. The venom's ticks count because the dart that applied it was a hit.
+    /// </summary>
+    public class TikiAssistTracker : ModPlayer
+    {
+        public const int AssistWindowTicks = 5 * 60;
+
+        private uint m_LastHit;
+        private bool m_Hit;
+
+        public override void OnHurt(Player.HurtInfo info)
+        {
+            if (Main.dedServ || Player.whoAmI == Main.myPlayer) return;
+            if (info.DamageSource.SourcePlayerIndex != Main.myPlayer) return;
+
+            m_LastHit = Main.GameUpdateCount;
+            m_Hit = true;
+        }
+
+        public override void Kill(double damage, int hitDirection, bool pvp, PlayerDeathReason damageSource)
+        {
+            bool hit = m_Hit && Main.GameUpdateCount - m_LastHit <= AssistWindowTicks;
+            m_Hit = false;
+
+            if (Main.dedServ || Player.whoAmI == Main.myPlayer) return;
+
+            Player local = Main.LocalPlayer;
+            TikiPlayer tiki = local.GetModPlayer<TikiPlayer>();
+            if (!tiki.IsTiki || local.dead || local.ghost) return;
+            if (local.team != 0 && Player.team == local.team) return;   // only enemies
+
+            if (damageSource.SourcePlayerIndex == local.whoAmI)
+                tiki.GrantDrums(TikiPlayer.DrumsTicks);
+            else if (hit)
+                tiki.GrantDrums(TikiPlayer.DrumsTicks);
         }
     }
 

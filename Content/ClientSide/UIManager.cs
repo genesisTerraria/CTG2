@@ -736,36 +736,48 @@ public class UIManager : ModSystem
         {
             int cooldown2 = abilities.cooldown2;
 
-            Texture2D Ability1Icon = ModContent.Request<Texture2D>("CTG2/Content/Classes/TikiAbilityIcons/TikiAbility1").Value;
-            Texture2D Ability2Icon = ModContent.Request<Texture2D>("CTG2/Content/Classes/TikiAbilityIcons/TikiAbility2").Value;
+            Texture2D Ability1Icon = ModContent.Request<Texture2D>("CTG2/Content/Classes/TikiAbilityIcons/TikiAbility2").Value;          // the totem
+            Texture2D Ability2Icon = ModContent.Request<Texture2D>("CTG2/Content/Classes/TikiAbilityIcons/TikiAbilityResummon").Value;   // throwing it again
 
             iconSize = 32;
             centerX = Main.screenWidth / 2 - 48;
             centerY = Main.screenHeight - 40;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
 
-            // Draw first ability icon
-            if (cooldown <= 0)
-            {
+            var tikiPlayer = Main.LocalPlayer.GetModPlayer<global::CTG2.Content.Classes.TikiPlayer>();
+            Terraria.NPC aliveTotem = tikiPlayer.Totem;
+
+            // First ability icon (throw the totem): greyed out until there is enough nature energy; with a totem up it is the key that controls it.
+            if (tikiPlayer.CanSpawnTotem || aliveTotem != null)
                 Main.spriteBatch.Draw(Ability1Icon, destRect, Color.White);
-            }
             else
-            {
                 Main.spriteBatch.Draw(Ability1Icon, destRect, Color.Gray * 0.6f);
 
-                DynamicSpriteFont font = FontAssets.MouseText.Value;
-                string cdText = $"{(int)Math.Ceiling(cooldown / 60f)}";
-                Vector2 textSize = font.MeasureString(cdText);
-                Vector2 textPos = new Vector2(centerX - textSize.X / 2f, centerY - textSize.Y / 2f);
-                Utils.DrawBorderString(Main.spriteBatch, cdText, textPos, Color.White);
+            // A totem is alive: a pulsing frame in the team's colour around the icon and a thin bar under it for the totem's remaining time.
+            if (aliveTotem != null)
+            {
+                Texture2D pixel = TextureAssets.MagicPixel.Value;
+                float pulse = 0.5f + 0.5f * (float)Math.Sin(Main.GlobalTimeWrappedHourly * 4f);
+                Color tint = global::CTG2.Content.Classes.TikiTotem.TeamTint(Main.LocalPlayer.team);
+                Color teamColor = new Color(tint.R, tint.G, tint.B);
+                Color frame = teamColor * (0.55f + 0.45f * pulse);
+                Rectangle outer = new Rectangle(destRect.X - 3, destRect.Y - 3, iconSize + 6, iconSize + 6);
+                Main.spriteBatch.Draw(pixel, new Rectangle(outer.X, outer.Y, outer.Width, 2), frame);
+                Main.spriteBatch.Draw(pixel, new Rectangle(outer.X, outer.Bottom - 2, outer.Width, 2), frame);
+                Main.spriteBatch.Draw(pixel, new Rectangle(outer.X, outer.Y, 2, outer.Height), frame);
+                Main.spriteBatch.Draw(pixel, new Rectangle(outer.Right - 2, outer.Y, 2, outer.Height), frame);
+
+                float life = Math.Clamp(global::CTG2.Content.Classes.TikiTotem.LifetimeLeft(aliveTotem) / global::CTG2.Content.Classes.TikiTotem.MaxLifetimeTicks, 0f, 1f);
+                Rectangle bar = new Rectangle(outer.X, outer.Bottom + 2, outer.Width, 3);
+                Main.spriteBatch.Draw(pixel, bar, Color.Black * 0.6f);
+                Main.spriteBatch.Draw(pixel, new Rectangle(bar.X, bar.Y, (int)(bar.Width * life), bar.Height), teamColor);
             }
 
             centerX += 48;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
 
-            // Draw second ability icon (the totem: greyed out until there is enough nature energy, or while one is already up)
-            var tikiPlayer = Main.LocalPlayer.GetModPlayer<global::CTG2.Content.Classes.TikiPlayer>();
-            if (cooldown2 <= 0 && (tikiPlayer.CanSpawnTotem || tikiPlayer.Totem != null))
+            // Second ability icon (throw the totem again): greyed out without a totem or enough nature energy, and while it cools down.
+            if (cooldown2 <= 0 && tikiPlayer.CanResummon)
             {
                 Main.spriteBatch.Draw(Ability2Icon, destRect, Color.White);
             }
@@ -781,25 +793,6 @@ public class UIManager : ModSystem
                     Vector2 textPos = new Vector2(centerX - textSize.X / 2f, centerY - textSize.Y / 2f);
                     Utils.DrawBorderString(Main.spriteBatch, cdText, textPos, Color.White);
                 }
-            }
-
-            // A totem is alive: a pulsing green frame around the icon and a thin bar under it for the totem's remaining time.
-            Terraria.NPC aliveTotem = tikiPlayer.Totem;
-            if (aliveTotem != null)
-            {
-                Texture2D pixel = TextureAssets.MagicPixel.Value;
-                float pulse = 0.5f + 0.5f * (float)Math.Sin(Main.GlobalTimeWrappedHourly * 4f);
-                Color frame = new Color(110, 255, 120) * (0.55f + 0.45f * pulse);
-                Rectangle outer = new Rectangle(destRect.X - 3, destRect.Y - 3, iconSize + 6, iconSize + 6);
-                Main.spriteBatch.Draw(pixel, new Rectangle(outer.X, outer.Y, outer.Width, 2), frame);
-                Main.spriteBatch.Draw(pixel, new Rectangle(outer.X, outer.Bottom - 2, outer.Width, 2), frame);
-                Main.spriteBatch.Draw(pixel, new Rectangle(outer.X, outer.Y, 2, outer.Height), frame);
-                Main.spriteBatch.Draw(pixel, new Rectangle(outer.Right - 2, outer.Y, 2, outer.Height), frame);
-
-                float life = Math.Clamp(global::CTG2.Content.Classes.TikiTotem.LifetimeLeft(aliveTotem) / global::CTG2.Content.Classes.TikiTotem.MaxLifetimeTicks, 0f, 1f);
-                Rectangle bar = new Rectangle(outer.X, outer.Bottom + 2, outer.Width, 3);
-                Main.spriteBatch.Draw(pixel, bar, Color.Black * 0.6f);
-                Main.spriteBatch.Draw(pixel, new Rectangle(bar.X, bar.Y, (int)(bar.Width * life), bar.Height), new Color(110, 255, 120));
             }
 
             centerX += 48;

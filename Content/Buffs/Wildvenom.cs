@@ -36,15 +36,28 @@ namespace CTG2.Content.Buffs
 
         public override void Update(Player player, ref int buffIndex)
         {
-            if (player.lifeRegen > 0) player.lifeRegen = 0;
-            player.lifeRegenTime = 0;
-            player.lifeRegen -= 4;   // lifeRegen is in half-health per second: 2 health per second
+            // The damage itself is applied in WildvenomPlayer, after the Honey buff has had its say.
 
             if (Main.rand.NextBool(8))
             {
                 Dust dust = Dust.NewDustDirect(player.position, player.width, player.height, DustID.GemEmerald, 0f, -0.8f, 120, new Color(120, 200, 60), 1f);
                 dust.noGravity = true;
             }
+        }
+    }
+
+    /// <summary>
+    /// The venom's damage on players. It is applied here, at the very end of vanilla's life regen update, because the Honey buff cancels up to
+    /// 4 points of bad regen earlier in that update and would otherwise wipe the venom out completely (honey still softens other damage).
+    /// </summary>
+    public class WildvenomPlayer : ModPlayer
+    {
+        public override void UpdateLifeRegen()
+        {
+            if (!Player.HasBuff(ModContent.BuffType<Wildvenom>())) return;
+
+            Player.lifeRegenTime = 0;
+            Player.lifeRegen -= 4;   // lifeRegen is in half-health per second: 2 health per second
         }
     }
 }
