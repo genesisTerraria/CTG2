@@ -21,6 +21,7 @@ namespace CTG2.Content.Items {
             Item.useAnimation = 40;
             Item.shootSpeed = 13.8f;
 			Item.rare = ItemRarityID.Red;
+			Item.UseSound = SoundID.Item71 with { Pitch = -0.45f, PitchVariance = 0.1f };
 		}
 
 		// public override void ModifyTooltips(List<TooltipLine> tooltips) {
@@ -28,9 +29,22 @@ namespace CTG2.Content.Items {
 		// 	tooltips.Add(tooltip);
 		// }
 
+		public override void PostDrawInInventory(SpriteBatch spriteBatch, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale)
+		{
+			Texture2D glow = ModContent.Request<Texture2D>("CTG2/Content/Items/AmalgamatedHandGlow").Value;
+			AmalgamatedHandFx.Glow(spriteBatch, glow, position, null, 0f, origin, scale);
+		}
+
+		public override void PostDrawInWorld(SpriteBatch spriteBatch, Color lightColor, Color alphaColor, float rotation, float scale, int whoAmI)
+		{
+			Texture2D glow = ModContent.Request<Texture2D>("CTG2/Content/Items/AmalgamatedHandGlow").Value;
+			AmalgamatedHandFx.Glow(spriteBatch, glow, Item.Center - Main.screenPosition, null, rotation, glow.Size() / 2f, scale);
+		}
+
 		public override bool AltFunctionUse(Player player)
 		{
-			return false; // uncomment to allow 1.3 flail
+			return true;
+			// return false; // uncomment to allow 1.3 flail
 		}
 
 		public override bool CanUseItem(Player player)
@@ -57,6 +71,8 @@ namespace CTG2.Content.Items {
 		public override string Texture => "CTG2/Content/Items/AmalgamatedHandProjectile";
 
 		private static Asset<Texture2D> chainTexture;
+		private static Asset<Texture2D> glowTexture;
+		private static Asset<Texture2D> chainGlowTexture;
 
 		private enum AIState
 		{
@@ -80,9 +96,24 @@ namespace CTG2.Content.Items {
 		public ref float CollisionCounter => ref Projectile.localAI[0];
 		public ref float SpinningStateTimer => ref Projectile.localAI[1];
 		public float LifeTimer = 0;
+		/// <summary>
+		/// The damage penalty this flail was thrown with (the owner's penalty from earlier throws). Kept in ai[2] so it reaches every client: the
+		/// victim's own client applies it to a player hit (see ModifyHurtModPlayer), and the owner's client to a mob hit.
+		/// </summary>
+		public float CurDamagePenalty
+		{
+			get => Projectile.ai[2];
+			set => Projectile.ai[2] = value;
+		}
+		public const float DamagePenaltyAmount = 4f;
+		public const float DamagePenaltyMax = 20f;
+		/// <summary>Damage is multiplied by 1 - penalty / this. The weapon does 35, so a full penalty of 20 leaves 15.</summary>
+		public const float DamagePenaltyScale = 35f;
 
 		public override void Load() {
 			chainTexture = ModContent.Request<Texture2D>(ChainTexturePath);
+			glowTexture = ModContent.Request<Texture2D>("CTG2/Content/Items/AmalgamatedHandProjectileGlow");
+			chainGlowTexture = ModContent.Request<Texture2D>("CTG2/Content/Items/AmalgamatedHandProjectileChainGlow");
 		}
 
 		public override void SetStaticDefaults() {
@@ -109,6 +140,8 @@ namespace CTG2.Content.Items {
 		// This AI code was adapted from vanilla code: Terraria.Projectile.AI_015_Flails() 
 		public override void AI() {
 			Player player = Main.player[Projectile.owner];
+			var handPlayer = player.GetModPlayer<AmalgamatedHandPlayer>();
+
 			// Kill the projectile if the player dies or gets crowd controlled
 			if (!player.active || player.dead || player.noItems || player.CCed || Vector2.Distance(Projectile.Center, player.Center) > 900f) {
 				Projectile.Kill();
@@ -118,17 +151,20 @@ namespace CTG2.Content.Items {
 				Projectile.Kill();
 				return;
 			}
+			AmalgamatedHandFx.Emit(Projectile);
 
 			Vector2 mountedCenter = player.MountedCenter;
 			bool doFastThrowDust = false;
 			bool shouldOwnerHitCheck = false;
+
 			int launchTimeLimit = 16;  // How much time the projectile can go before retracting (speed and shootTimer will set the flail's range)
 			float launchSpeed = 16f; // How fast the projectile can move
 			float maxLaunchLength = 900f; // How far the projectile's chain can stretch before being forced to retract when in launched state
-			float retractAcceleration = 2.5f; // How quickly the projectile will accelerate back towards the player while retracting
+			float retractAcceleration = 3f; // How quickly the projectile will accelerate back towards the player while retracting
 			float maxRetractSpeed = 16f; // The max speed the projectile will have while retracting
 			float forcedRetractAcceleration = 6f; // How quickly the projectile will accelerate back towards the player while being forced to retract
 			float maxForcedRetractSpeed = 16f; // The max speed the projectile will have while being forced to retract
+
 			float unusedRetractAcceleration = 1f;
 			float unusedMaxRetractSpeed = 14f;
 			int unusedChainLength = 60;
@@ -153,6 +189,15 @@ namespace CTG2.Content.Items {
 			switch (CurrentAIState) {
 				case AIState.Spinning: {
 					shouldOwnerHitCheck = true;
+
+					// Only the owner keeps the penalty: it is stamped on the flail once, as it is thrown, and sent to the other clients with it.
+					if (SpinningStateTimer == 0 && Projectile.owner == Main.myPlayer) {
+						CurDamagePenalty = handPlayer.DamagePenalty;
+						handPlayer.DamagePenalty = Math.Min(handPlayer.DamagePenalty + DamagePenaltyAmount, DamagePenaltyMax);
+						handPlayer.NoteUse();
+						Projectile.netUpdate = true;
+					}
+
 					if (Projectile.owner == Main.myPlayer) {
 						Vector2 unitVectorTowardsMouse = mountedCenter.DirectionTo(Main.MouseWorld).SafeNormalize(Vector2.UnitX * player.direction);
 						player.ChangeDir((unitVectorTowardsMouse.X > 0f).ToDirectionInt());
@@ -453,6 +498,10 @@ namespace CTG2.Content.Items {
 				modifiers.SourceDamage *= 0.5f;
 				modifiers.Knockback *= 0f; // no knockback while spinning
 			}
+			else
+            {
+                modifiers.SourceDamage *= 1 - CurDamagePenalty / DamagePenaltyScale;
+            }
 		}
 
 		// PreDraw is used to draw a chain and trail before the projectile is drawn normally.
@@ -463,8 +512,8 @@ namespace CTG2.Content.Items {
 			// This fixes a vanilla GetPlayerArmPosition bug causing the chain to draw incorrectly when stepping up slopes. The flail itself still draws incorrectly due to another similar bug. This should be removed once the vanilla bug is fixed.
 			playerArmPosition.Y -= Main.player[Projectile.owner].gfxOffY;
 
-			Rectangle? chainSourceRectangle = null;
-			// Drippler Crippler customizes sourceRectangle to cycle through sprite frames: sourceRectangle = asset.Frame(1, 6);
+			// The chain texture holds several link looks stacked vertically; each link in the chain picks one (see AmalgamatedHandFx.ChainFrame)
+			Rectangle? chainSourceRectangle = chainTexture.Value.Frame(1, AmalgamatedHandFx.ChainFrames, 0, 0);
 			float chainHeightAdjustment = 0f; // Use this to adjust the chain overlap. 
 
 			Vector2 chainOrigin = chainSourceRectangle.HasValue ? (chainSourceRectangle.Value.Size() / 2f) : (chainTexture.Size() / 2f);
@@ -489,9 +538,11 @@ namespace CTG2.Content.Items {
 				// This example shows how Flaming Mace works. It checks chainCount and changes chainTexture and draw color at different values
 
 				var chainTextureToDraw = chainTexture;
+				chainSourceRectangle = chainTexture.Value.Frame(1, AmalgamatedHandFx.ChainFrames, 0, AmalgamatedHandFx.ChainFrame(chainCount));
 
 				// Here, we draw the chain texture at the coordinates
 				Main.spriteBatch.Draw(chainTextureToDraw.Value, chainDrawPosition - Main.screenPosition, chainSourceRectangle, chainDrawColor, chainRotation, chainOrigin, 1f, SpriteEffects.None, 0f);
+				AmalgamatedHandFx.ChainGlow(chainGlowTexture.Value, chainDrawPosition - Main.screenPosition, chainSourceRectangle, chainRotation, chainOrigin, chainCount);
 
 				// chainDrawPosition is advanced along the vector back to the player by the chainSegmentLength
 				chainDrawPosition += unitVectorFromProjectileToPlayerArms * chainSegmentLength;
@@ -516,7 +567,7 @@ namespace CTG2.Content.Items {
 			Texture2D texture = ModContent.Request<Texture2D>(Texture).Value;
 
 			// Calculate the position to draw at
-			Vector2 drawOrigin2 = new Vector2(texture.Width / 2f - 2, texture.Height / 2f);
+			Vector2 drawOrigin2 = new Vector2(texture.Width / 2f, texture.Height / 2f);
 			Vector2 flailDrawPosition = Projectile.Center - Main.screenPosition;
 
 			// Draw the projectile manually
@@ -531,6 +582,7 @@ namespace CTG2.Content.Items {
 				SpriteEffects.None,
 				0
 			);
+			AmalgamatedHandFx.Glow(Main.spriteBatch, glowTexture.Value, flailDrawPosition, null, Projectile.rotation, drawOrigin2, Projectile.scale);
 
 			return false;
 		}
@@ -545,6 +597,7 @@ namespace CTG2.Content.Items {
 
 		public override void SetDefaults()
 		{
+			Projectile.netImportant = true; // so its death is sent to the other clients, and it is synced for anyone who joins while it is out
 			Projectile.width = 20;
 			Projectile.height = 20;
 			Projectile.friendly = true;
@@ -553,14 +606,49 @@ namespace CTG2.Content.Items {
 		}
 
 
+		public override void OnKill(int timeLeft)
+		{
+			// the flail holds the use animation open while it is out; let go of it with the flail
+			Player owner = Main.player[Projectile.owner];
+			if (owner.active && owner.itemAnimation <= 10) {
+				owner.itemAnimation = 0;
+				owner.itemTime = 0;
+			}
+		}
+
 		public override void AI()
 		{
 			var player = Main.player[Projectile.owner];
 
-			// If owner player dies, remove the flail.
-			if (player.dead) {
+			// If the owner dies or leaves, is crowd controlled, or is teleported far away, remove the flail. Without the distance check a teleport leaves it
+			// retracting at a speed that overshoots the player, so it never gets close enough to be removed, and its item animation lock never ends.
+			if (!player.active || player.dead || player.noItems || player.CCed || Vector2.Distance(Projectile.Center, player.Center) > 900f) {
 				Projectile.Kill();
 				return;
+			}
+
+			// Only the owner's mouse says whether the button is still held. The other clients cannot read it (Main.mouseRight is their own
+			// mouse), so the owner writes it into ai[2] (1 = let go) and sends it, and everyone, the owner included, acts on that.
+			bool isOwner = Projectile.owner == Main.myPlayer;
+			if (isOwner) {
+				float letGo = Main.mouseRight ? 0f : 1f;
+				if (Projectile.ai[2] != letGo) {
+					Projectile.ai[2] = letGo;
+					Projectile.netUpdate = true;
+				}
+			}
+			bool released = Projectile.ai[2] == 1f;
+			AmalgamatedHandFx.Emit(Projectile);
+
+			// The spam penalty is shared with the left click: the owner stamps it into this flail's damage once, as it is thrown (damage is
+			// sent with the projectile, so everyone, PvP victims included, sees the reduced value), and the throw adds to it.
+			if (isOwner && Projectile.localAI[0] == 0f) {
+				Projectile.localAI[0] = 1f;
+				var handPlayer = player.GetModPlayer<AmalgamatedHandPlayer>();
+				Projectile.damage = (int)(Projectile.damage * (1f - handPlayer.DamagePenalty / AmalgamatedHandProjectile1.DamagePenaltyScale));
+				handPlayer.DamagePenalty = Math.Min(handPlayer.DamagePenalty + AmalgamatedHandProjectile1.DamagePenaltyAmount, AmalgamatedHandProjectile1.DamagePenaltyMax);
+				handPlayer.NoteUse();
+				Projectile.netUpdate = true;
 			}
 
 			// This prevents the item from being able to be used again prior to this Projectile dying
@@ -592,7 +680,7 @@ namespace CTG2.Content.Items {
 					Projectile.ai[0] = 1f;
 					Projectile.netUpdate = true;
 				}
-				else if (!Main.mouseRight) {
+				else if (released) {
 					// Once player lets go of the use button, let gravity take over and let air friction slow down the Projectile
 					if (Projectile.velocity.Y < 0f)
 						Projectile.velocity.Y *= 0.9f;
@@ -611,7 +699,7 @@ namespace CTG2.Content.Items {
 					Projectile.tileCollide = false;
 
 				// If the user lets go of the use button, or if the Projectile is stuck behind some tiles as the player moves away, the Projectile goes into a mode where it is forced to retract and no longer collides with tiles.
-				if (!Main.mouseRight || currentChainLength > maxStretchLength || !Projectile.tileCollide) {
+				if (released || currentChainLength > maxStretchLength || !Projectile.tileCollide) {
 					Projectile.ai[1] = 1f;
 
 					if (Projectile.tileCollide)
@@ -619,7 +707,8 @@ namespace CTG2.Content.Items {
 
 					Projectile.tileCollide = false;
 
-					if (currentChainLength < 20f)
+					// The owner decides when it is back; the kill is sent to everyone else.
+					if (isOwner && currentChainLength < 20f)
 						Projectile.Kill();
 				}
 
@@ -647,7 +736,7 @@ namespace CTG2.Content.Items {
 			}
 
 			// Here we set the rotation based off of the direction to the player tweaked by the velocity, giving it a little spin as the flail turns around each swing 
-			Projectile.rotation = vectorToPlayer.ToRotation() - Projectile.velocity.X * 0.1f;
+			Projectile.rotation = vectorToPlayer.ToRotation() + MathHelper.Pi - Projectile.velocity.X * 0.1f; // the fist's knuckles point away from the player
 			Projectile.timeLeft = 2; // Makes sure the flail doesn't die (good when the flail is resting on the ground)
 			player.SetDummyItemTime(2); // Add a delay so the player can't button mash the flail
 
@@ -696,7 +785,8 @@ namespace CTG2.Content.Items {
 			//Draw flail chain
 			var player = Main.player[Projectile.owner];
 
-			Vector2 mountedCenter = player.MountedCenter;
+			// The player is drawn gfxOffY below their real position while smoothing over a slope step; the chain has to end where they are drawn
+			Vector2 mountedCenter = player.MountedCenter + new Vector2(0f, player.gfxOffY);
 			Texture2D chainTexture = ModContent.Request<Texture2D>("CTG2/Content/Items/AmalgamatedHandProjectileChain").Value;
 
 			var drawPosition = Projectile.Center;
@@ -713,6 +803,9 @@ namespace CTG2.Content.Items {
 				player.itemRotation = (float)Math.Atan2(remainingVectorToPlayer.Y * direction, remainingVectorToPlayer.X * direction);
 			}
 
+			Texture2D chainGlow = ModContent.Request<Texture2D>("CTG2/Content/Items/AmalgamatedHandProjectileChainGlow").Value;
+			int linkIndex = 0;
+
 			// This while loop draws the chain texture from the Projectile to the player, looping to draw the chain texture along the path
 			while (true) {
 				float length = remainingVectorToPlayer.Length();
@@ -727,7 +820,9 @@ namespace CTG2.Content.Items {
 
 				// Finally, we draw the texture at the coordinates using the lighting information of the tile coordinates of the chain section
 				Color color = Lighting.GetColor((int)drawPosition.X / 16, (int)(drawPosition.Y / 16f));
-				Main.EntitySpriteDraw(chainTexture, drawPosition - Main.screenPosition, null, color, rotation, chainTexture.Size() * 0.5f, 1f, SpriteEffects.None, 0f);
+				Rectangle linkFrame = chainTexture.Frame(1, AmalgamatedHandFx.ChainFrames, 0, AmalgamatedHandFx.ChainFrame(linkIndex));
+				Main.EntitySpriteDraw(chainTexture, drawPosition - Main.screenPosition, linkFrame, color, rotation, linkFrame.Size() * 0.5f, 1f, SpriteEffects.None, 0f);
+				AmalgamatedHandFx.ChainGlow(chainGlow, drawPosition - Main.screenPosition, linkFrame, rotation, linkFrame.Size() * 0.5f, linkIndex++);
 				drawPosition += remainingVectorToPlayer * 16 / length;
 			}
 
@@ -735,7 +830,7 @@ namespace CTG2.Content.Items {
 			Texture2D texture = ModContent.Request<Texture2D>(Texture).Value;
 
 			// Calculate the position to draw at
-			Vector2 drawOrigin = new Vector2(texture.Width / 2f - 2, texture.Height / 2f);
+			Vector2 drawOrigin = new Vector2(texture.Width / 2f, texture.Height / 2f);
 			Vector2 flailDrawPosition = Projectile.Center - Main.screenPosition;
 
 			// Draw the projectile manually
@@ -750,8 +845,87 @@ namespace CTG2.Content.Items {
 				SpriteEffects.None,
 				0
 			);
+			AmalgamatedHandFx.Glow(Main.spriteBatch, ModContent.Request<Texture2D>("CTG2/Content/Items/AmalgamatedHandProjectileGlow").Value, flailDrawPosition, null, Projectile.rotation, drawOrigin, Projectile.scale);
 
 			return false;
+		}
+	}
+
+	/// <summary>
+	/// The flail's spam penalty. Each throw adds to it (up to a cap) and the next throws do less damage. It does not start to shrink until
+	/// <see cref="RegenDelayTicks"/> after the last throw, then it shrinks quickly: throws spaced further apart than that never feel it, and
+	/// only throws chained faster than that stack it.
+	/// </summary>
+	public class AmalgamatedHandPlayer : ModPlayer
+	{
+		public const int RegenDelayTicks = 30;        // half a second after the last throw
+		public const float RegenPerTick = 0.5f;       // then 30 a second, so even a full penalty is gone in about 2/3 of a second
+
+		public float DamagePenalty = 0;
+		private int m_TicksSinceUse;
+
+		/// <summary>The flail was just thrown: the regeneration starts again from its delay.</summary>
+		public void NoteUse() => m_TicksSinceUse = 0;
+
+		public override void PostUpdate() {
+			if (DamagePenalty <= 0f)
+			{
+				DamagePenalty = 0f;
+				m_TicksSinceUse = 0;
+				return;
+			}
+
+			if (++m_TicksSinceUse > RegenDelayTicks)
+				DamagePenalty = Math.Max(0f, DamagePenalty - RegenPerTick);
+		}
+	}
+
+	/// <summary>
+	/// The Amalgamated Hand's red energy: a glow texture holding only the energy pixels (palm cracks, claw tips, chain slits) is drawn on top
+	/// of the dark sprite with its alpha at 0, which adds it to the scene as light, and the brightness breathes; the chain's glow runs in
+	/// waves from the hand toward the player. In flight the hand sheds sparks and lights its surroundings.
+	/// </summary>
+	public static class AmalgamatedHandFx
+	{
+		private static float Pulse(float speed, float phase = 0f) => 0.5f + 0.5f * (float)Math.Sin(Main.GlobalTimeWrappedHourly * speed + phase);
+
+		/// <summary>Draws a glow texture over a sprite: the energy itself, and a wider, fainter bloom around it.</summary>
+		public static void Glow(SpriteBatch spriteBatch, Texture2D glow, Vector2 position, Rectangle? source, float rotation, Vector2 origin, float scale)
+		{
+			// The glow texture is multiplied by the colour, so a red tint on red pixels would only darken them: the energy is lit with a hot,
+			// near-white colour so it visibly flares past the sprite's own red, and a larger red bloom swells and fades behind it.
+			float pulse = Pulse(6f);
+			spriteBatch.Draw(glow, position, source, new Color(255, 30, 20, 0) * (0.15f + 0.45f * pulse), rotation, origin, scale * 1.35f, SpriteEffects.None, 0f);
+			spriteBatch.Draw(glow, position, source, new Color(255, 60, 40, 0) * (0.25f + 0.55f * pulse), rotation, origin, scale * 1.15f, SpriteEffects.None, 0f);
+			spriteBatch.Draw(glow, position, source, new Color(255, 190, 150, 0) * (0.85f * pulse), rotation, origin, scale, SpriteEffects.None, 0f);
+		}
+
+		/// <summary>One chain link's glow: it flares in a wave that travels along the chain.</summary>
+		public const int ChainFrames = 4;
+		private static readonly int[] ChainOrder = { 0, 1, 3, 2, 1, 0, 2, 3 };
+
+		/// <summary>Which of the chain's link looks the given link (counted from the hand) uses: a fixed, uneven repeat, so the chain does not shimmer as it moves.</summary>
+		public static int ChainFrame(int link) => ChainOrder[link % ChainOrder.Length];
+
+		public static void ChainGlow(Texture2D glow, Vector2 position, Rectangle? source, float rotation, Vector2 origin, int link)
+		{
+			float wave = Math.Max(0f, (float)Math.Sin(Main.GlobalTimeWrappedHourly * 9f - link * 0.9f));
+			Main.spriteBatch.Draw(glow, position, source, new Color(255, 40, 30, 0) * (0.5f * wave), rotation, origin, 1.3f, SpriteEffects.None, 0f);
+			Main.spriteBatch.Draw(glow, position, source, new Color(255, 190, 150, 0) * wave, rotation, origin, 1f, SpriteEffects.None, 0f);
+		}
+
+		/// <summary>Light, and red sparks that trail the hand while it moves.</summary>
+		public static void Emit(Projectile projectile)
+		{
+			float pulse = Pulse(7f);
+			Lighting.AddLight(projectile.Center, 0.75f * (0.6f + 0.4f * pulse), 0.1f, 0.08f);
+
+			if (Main.dedServ || Main.rand.Next(4) != 0) return;
+			if (projectile.velocity.LengthSquared() < 4f && Main.rand.Next(3) != 0) return;
+
+			Dust dust = Dust.NewDustPerfect(projectile.Center + Main.rand.NextVector2Circular(10f, 10f), DustID.RedTorch,
+				-projectile.velocity * 0.08f + Main.rand.NextVector2Circular(0.7f, 0.7f), 100, default, 1.2f);
+			dust.noGravity = true;
 		}
 	}
 }
