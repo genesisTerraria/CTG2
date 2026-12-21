@@ -425,11 +425,18 @@ public class ModifyHurtModPlayer : ModPlayer
 
             if (proj.active
                 && proj.type == source.SourceProjectileType
-                && proj.ModProjectile is AmalgamatedHandProjectile1 flail
-                && flail.IsSpinning)
+                && proj.ModProjectile is AmalgamatedHandProjectile1 flail)
             {
-                modifiers.SourceDamage *= 0.5f;
-                modifiers.Knockback *= 0f; // no knockback while spinning
+                if (flail.IsSpinning)
+                {
+                    modifiers.SourceDamage *= 0.5f;
+                    modifiers.Knockback *= 0f; // no knockback while spinning
+                }
+                else
+                {
+                    // Chained throws do less (see AmalgamatedHandPlayer); the penalty rides on the flail so this client sees the owner's value.
+                    modifiers.SourceDamage *= 1f - flail.CurDamagePenalty / AmalgamatedHandProjectile1.DamagePenaltyScale;
+                }
             }
         }
     }

@@ -91,6 +91,15 @@ public class ChargeBowBarSystem : ModSystem
                 DrawProgressBar(player, Math.Max(0f, ready), row++, new Color(20, 45, 70, 160), new Color(90, 200, 255, 210), new Color(170, 235, 255, 230), 0f);
         }
 
+        // Mutant: bar represents the proportion of damage that the flail will currently do
+        if (player.HasItem(ModContent.ItemType<AmalgamatedHand>()))
+        {
+            var handPlayer = player.GetModPlayer<AmalgamatedHandPlayer>();
+            float ready = (20f - handPlayer.DamagePenalty) / 20f;
+            if (ready < 1f)
+                DrawProgressBar(player, Math.Max(0f, ready), row++, new Color(20, 45, 70, 160), new Color(90, 200, 255, 210), new Color(170, 235, 255, 230), 0f);
+        }
+
         return true;
     }
 

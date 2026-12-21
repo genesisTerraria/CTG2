@@ -78,7 +78,7 @@ namespace CTG2.Content.Items.ModifiedWeps
 
         private uint winterStaffDelay = 24;
         private uint winterStaffLastUsedCounter = 0;
-        private uint handDelay = 35;
+        private uint handDelay = 20;
         private uint handLastUsedCounter = 0;
 
         private uint fisherDelay = 55;
