@@ -17,7 +17,7 @@ namespace CTG2.Content.Commands
         public override CommandType Type => CommandType.World;
         public override string Command => "testmode";
         public override string Usage => "/testmode";
-        public override string Description => "Toggles test mode (Avalon homes on mobs, Verdict's hammer builds off mobs). Admin only.";
+        public override string Description => "Toggles test mode (Avalon homes on mobs, Verdict's hammer builds off mobs, Rotted Spine stages refill). Admin only.";
 
         public override void Action(CommandCaller caller, string input, string[] args)
         {

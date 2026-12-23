@@ -22,12 +22,12 @@
       "Modded": false
     },
     {
-      "Name": "The Rotted Fork",
-      "Type": 802,
+      "Name": "Rotted Spine",
+      "Type": 0,
       "Stack": 1,
       "Prefix": 0,
       "Slot": 2,
-      "Modded": false
+      "Modded": true
     },
     {
       "Name": "",
@@ -246,9 +246,9 @@
       "Modded": false
     },
     {
-      "Name": "Mushroom",
-      "Type": 5,
-      "Stack": 99,
+      "Name": "",
+      "Type": 0,
+      "Stack": 0,
       "Prefix": 0,
       "Slot": 30,
       "Modded": false

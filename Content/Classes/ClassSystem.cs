@@ -566,15 +566,10 @@ namespace ClassesNamespace
                 return;
 
             var playerManager = Player.GetModPlayer<PlayerManager>();
-            var abilitiesManager = Player.GetModPlayer<Abilities>();
             int gameTime = GameInfo.matchTime - GameInfo.matchStartTime;
 
             string currentClass = playerManager.currentClass?.Name;
 
-            if (abilitiesManager.mutantState == 1 && currentClass == "Mutant")
-            {
-                Player.AddBuff(BuffID.PotionSickness, 10 * 60);
-            }
             if (currentClass == "Clown")
             {
                 Player.AddBuff(BuffID.PotionSickness, 10 * 60);

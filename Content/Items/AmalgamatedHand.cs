@@ -21,7 +21,7 @@ namespace CTG2.Content.Items {
             Item.useAnimation = 40;
             Item.shootSpeed = 13.8f;
 			Item.rare = ItemRarityID.Red;
-			Item.UseSound = SoundID.Item71 with { Pitch = -0.45f, PitchVariance = 0.1f };
+			Item.UseSound = SoundID.Item71 with { Volume = 0.45f, Pitch = -0.2f, PitchVariance = 0.1f };
 		}
 
 		// public override void ModifyTooltips(List<TooltipLine> tooltips) {
@@ -883,10 +883,19 @@ namespace CTG2.Content.Items {
 	/// <summary>
 	/// The Amalgamated Hand's red energy: a glow texture holding only the energy pixels (palm cracks, claw tips, chain slits) is drawn on top
 	/// of the dark sprite with its alpha at 0, which adds it to the scene as light, and the brightness breathes; the chain's glow runs in
-	/// waves from the hand toward the player. In flight the hand sheds sparks and lights its surroundings.
+	/// waves from the hand toward the player. In flight the hand sheds the Drippler Crippler's blood dust and lights its surroundings.
 	/// </summary>
 	public static class AmalgamatedHandFx
 	{
+		/// <summary>A fast, uneven flicker (the sigil fluttering like a failing flame): two fast waves that beat against each other, with an occasional deep dip.</summary>
+		private static float Flutter()
+		{
+			float t = Main.GlobalTimeWrappedHourly;
+			float beat = 0.88f + 0.12f * (float)Math.Sin(t * 41f) * (float)Math.Sin(t * 27f + 1.3f);
+			float dip = (float)Math.Sin(t * 5.3f) > 0.93f ? 0.7f : 1f;
+			return beat * dip;
+		}
+
 		private static float Pulse(float speed, float phase = 0f) => 0.5f + 0.5f * (float)Math.Sin(Main.GlobalTimeWrappedHourly * speed + phase);
 
 		/// <summary>Draws a glow texture over a sprite: the energy itself, and a wider, fainter bloom around it.</summary>
@@ -894,15 +903,15 @@ namespace CTG2.Content.Items {
 		{
 			// The glow texture is multiplied by the colour, so a red tint on red pixels would only darken them: the energy is lit with a hot,
 			// near-white colour so it visibly flares past the sprite's own red, and a larger red bloom swells and fades behind it.
-			float pulse = Pulse(6f);
-			spriteBatch.Draw(glow, position, source, new Color(255, 30, 20, 0) * (0.15f + 0.45f * pulse), rotation, origin, scale * 1.35f, SpriteEffects.None, 0f);
-			spriteBatch.Draw(glow, position, source, new Color(255, 60, 40, 0) * (0.25f + 0.55f * pulse), rotation, origin, scale * 1.15f, SpriteEffects.None, 0f);
-			spriteBatch.Draw(glow, position, source, new Color(255, 190, 150, 0) * (0.85f * pulse), rotation, origin, scale, SpriteEffects.None, 0f);
+			float pulse = (0.65f + 0.35f * Pulse(6f)) * Flutter();
+			spriteBatch.Draw(glow, position, source, new Color(255, 30, 20, 0) * (0.08f + 0.22f * pulse), rotation, origin, scale * 1.35f, SpriteEffects.None, 0f);
+			spriteBatch.Draw(glow, position, source, new Color(255, 60, 40, 0) * (0.12f + 0.28f * pulse), rotation, origin, scale * 1.15f, SpriteEffects.None, 0f);
+			spriteBatch.Draw(glow, position, source, new Color(255, 190, 150, 0) * (0.45f * pulse), rotation, origin, scale, SpriteEffects.None, 0f);
 		}
 
 		/// <summary>One chain link's glow: it flares in a wave that travels along the chain.</summary>
-		public const int ChainFrames = 4;
-		private static readonly int[] ChainOrder = { 0, 1, 3, 2, 1, 0, 2, 3 };
+		public const int ChainFrames = 1; // the chain sheet holds this many link looks stacked vertically
+		private static readonly int[] ChainOrder = { 0 };
 
 		/// <summary>Which of the chain's link looks the given link (counted from the hand) uses: a fixed, uneven repeat, so the chain does not shimmer as it moves.</summary>
 		public static int ChainFrame(int link) => ChainOrder[link % ChainOrder.Length];
@@ -910,8 +919,8 @@ namespace CTG2.Content.Items {
 		public static void ChainGlow(Texture2D glow, Vector2 position, Rectangle? source, float rotation, Vector2 origin, int link)
 		{
 			float wave = Math.Max(0f, (float)Math.Sin(Main.GlobalTimeWrappedHourly * 9f - link * 0.9f));
-			Main.spriteBatch.Draw(glow, position, source, new Color(255, 40, 30, 0) * (0.5f * wave), rotation, origin, 1.3f, SpriteEffects.None, 0f);
-			Main.spriteBatch.Draw(glow, position, source, new Color(255, 190, 150, 0) * wave, rotation, origin, 1f, SpriteEffects.None, 0f);
+			Main.spriteBatch.Draw(glow, position, source, new Color(255, 40, 30, 0) * (0.10f + 0.12f * wave), rotation, origin, 1.15f, SpriteEffects.None, 0f);
+			Main.spriteBatch.Draw(glow, position, source, new Color(255, 190, 150, 0) * (0.30f + 0.25f * wave), rotation, origin, 1f, SpriteEffects.None, 0f);
 		}
 
 		/// <summary>Light, and red sparks that trail the hand while it moves.</summary>
@@ -920,12 +929,19 @@ namespace CTG2.Content.Items {
 			float pulse = Pulse(7f);
 			Lighting.AddLight(projectile.Center, 0.75f * (0.6f + 0.4f * pulse), 0.1f, 0.08f);
 
-			if (Main.dedServ || Main.rand.Next(4) != 0) return;
-			if (projectile.velocity.LengthSquared() < 4f && Main.rand.Next(3) != 0) return;
+			if (Main.dedServ) return;
 
-			Dust dust = Dust.NewDustPerfect(projectile.Center + Main.rand.NextVector2Circular(10f, 10f), DustID.RedTorch,
-				-projectile.velocity * 0.08f + Main.rand.NextVector2Circular(0.7f, 0.7f), 100, default, 1.2f);
-			dust.noGravity = true;
+			// The Drippler Crippler's own dust: blood, up to two puffs a tick, rarer when the flail is moving slowly, carried along with the flail
+			int rarity = projectile.velocity.Length() < 8f ? 10 : 4;
+			for (int i = 0; i < 2; i++)
+			{
+				if (Main.rand.NextBool(rarity))
+				{
+					Dust dust = Dust.NewDustDirect(projectile.position, projectile.width, projectile.height, DustID.Blood, 0f, 0f, 0, default, 0.8f);
+					dust.velocity += projectile.velocity / 4f;
+					dust.fadeIn = 1.3f;
+				}
+			}
 		}
 	}
 }

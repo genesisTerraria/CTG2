@@ -1,5 +1,4 @@
 using Terraria;
-using Terraria.ID;
 using Terraria.ModLoader;
 
 namespace CTG2.Content.Buffs
@@ -14,8 +13,6 @@ namespace CTG2.Content.Buffs
     /// </summary>
     public class WardOfAvalon : ModBuff
     {
-        public override string Texture => "Terraria/Images/Buff_" + BuffID.Regeneration;
-
         public override void SetStaticDefaults()
         {
             Main.debuff[Type] = false;

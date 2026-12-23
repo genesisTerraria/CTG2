@@ -91,6 +91,14 @@ public class ChargeBowBarSystem : ModSystem
                 DrawProgressBar(player, Math.Max(0f, ready), row++, new Color(20, 45, 70, 160), new Color(90, 200, 255, 210), new Color(170, 235, 255, 230), 0f);
         }
 
+        // Regeneration Mutant: stages stored in the Rotted Spine
+        if (player.HasItem(ModContent.ItemType<RottedSpine>()))
+        {
+            int stages = player.GetModPlayer<RottedSpinePlayer>().Stages;
+            if (stages > 0)
+                DrawProgressBar(player, stages / (float)RottedSpinePlayer.MaxStages, row++, new Color(45, 10, 15, 170), new Color(215, 35, 45, 220), new Color(255, 160, 150, 235), 0f);
+        }
+
         // Mutant: bar represents the proportion of damage that the flail will currently do
         if (player.HasItem(ModContent.ItemType<AmalgamatedHand>()))
         {
