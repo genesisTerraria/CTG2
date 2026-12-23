@@ -128,11 +128,9 @@ namespace CTG2.Content.Items
 
         public void SwingLanded(int stages)
         {
-            int heal = Math.Min(SwingHeal[stages - 1], Player.statLifeMax2 - Player.statLife);
-            if (heal <= 0)
-                return;
-
-            Player.statLife += heal; // the health itself syncs on its own
+            // Like a potion, the number shows the swing's full heal even when some or all of it is over the maximum.
+            int heal = SwingHeal[stages - 1];
+            Player.statLife = Math.Min(Player.statLife + heal, Player.statLifeMax2); // the health itself syncs on its own
             ShowHeal(Player, heal);
 
             if (Main.netMode == NetmodeID.MultiplayerClient)
@@ -312,7 +310,8 @@ namespace CTG2.Content.Items
             Main.EntitySpriteDraw(texture, anchor - Main.screenPosition, null, light, angle + MathHelper.PiOver4 * 3f, origin, Scale, SpriteEffects.None);
         }
 
-        protected float SpineLength => (StageTexture.Width - 14f) * MathF.Sqrt(2f) * Scale;
+        // The stage sprites are square: 96px, plus 10 a stage. Not read from the texture, which the server does not load.
+        protected float SpineLength => (96f + 10f * Stage - 14f) * MathF.Sqrt(2f) * Scale;
 
         protected void RedDust(Vector2 at, Vector2 velocity, float size)
         {
