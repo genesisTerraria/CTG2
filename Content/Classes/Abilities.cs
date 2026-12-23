@@ -156,11 +156,9 @@ namespace CTG2.Content
 
             List<ItemData> classItems = classData.InventoryItems;
 
-            bool placedMushrooms = false;
-
             for (int b = 0; b < Player.inventory.Length; b++)
             {
-                if (Player.inventory[b].type == ItemID.TheRottedFork && rmoot)
+                if (Player.inventory[b].type == ModContent.ItemType<RottedSpine>() && rmoot)
                 {
                     Item newItem = new Item();
                     newItem.SetDefaults(GetItemIDByName("Amalgamated Hand"));
@@ -170,17 +168,9 @@ namespace CTG2.Content
                 else if (Player.inventory[b].type == ModContent.ItemType<AmalgamatedHand>() && !rmoot) //use GetItemIDByName for Amalgamated Hand
                 {
                     Item newItem = new Item();
-                    newItem.SetDefaults(ItemID.TheRottedFork);
+                    newItem.SetDefaults(ModContent.ItemType<RottedSpine>());
                     newItem.stack = 1;
                     Player.inventory[b] = newItem;
-                }
-                else if (b > 29 && b < 50 && Player.inventory[b].type == ItemID.None && !placedMushrooms && !rmoot)
-                {
-                    Item newItem = new Item();
-                    newItem.SetDefaults(ItemID.Mushroom);
-                    newItem.stack = 99;
-                    Player.inventory[b] = newItem;
-                    placedMushrooms = true;
                 }
                 else if (Player.inventory[b].type == ItemID.CrimsonHelmet || Player.inventory[b].type == ItemID.CrimsonScalemail || Player.inventory[b].type == ItemID.CrimsonGreaves ||
                          Player.inventory[b].type == ItemID.CharmofMyths || Player.inventory[b].type == ItemID.WormScarf || Player.inventory[b].type == ItemID.FireGauntlet || Player.inventory[b].type == ItemID.FrozenTurtleShell ||
@@ -940,14 +930,14 @@ namespace CTG2.Content
                     {
                         offsetXLow = 0;
                         offsetXHigh = 13;
-                        offsetYLow = -5;
+                        offsetYLow = -4;
                         offsetYHigh = 1;
                     }
                     else
                     {
                         offsetXLow = -13;
                         offsetXHigh = 0;
-                        offsetYLow = -5;
+                        offsetYLow = -4;
                         offsetYHigh = 1;
                     }
                 }
@@ -1304,9 +1294,14 @@ namespace CTG2.Content
 
         private void MutantOnUse()
         {
-            Player.AddBuff(47, 30);
-            Player.AddBuff(21, 20 * 60);
+            if (!Player.GetModPlayer<MutantAbilityPlayer>().TryStartSwap(ApplyMutantSwap))
+                return;
 
+            playedSound = false;
+        }
+
+        private void ApplyMutantSwap()
+        {
             switch (mutantState)
             {
                 case 1:
@@ -1321,9 +1316,6 @@ namespace CTG2.Content
 
                     break;
             }
-
-            playedSound = false;
-            SoundEngine.PlaySound(SoundID.NPCHit20.WithVolumeScale(Main.soundVolume * 2f), Player.Center);
         }
 
 
@@ -1667,7 +1659,7 @@ namespace CTG2.Content
                         break;
 
                     case 16:
-                        SetCooldown(1);
+                        // No cooldown: swapping again soon just makes the transformation slower.
                         MutantOnUse();
 
                         break;
@@ -1696,7 +1688,10 @@ namespace CTG2.Content
             if (CTG2.Ability2Keybind.JustPressed && selectedClass == 10 && playerManager.playerState == PlayerManager.PlayerState.Active)
                 DetonateMinerGrenade();
 
-            if (CTG2.Ability2Keybind.JustPressed && cooldown2 == 0 && playerManager.playerState == PlayerManager.PlayerState.Active && !Player.HasBuff(BuffID.Webbed)) // Only activate if not on cooldown
+            // Mutant: pressing ability 2 again breaks out of Chrysalis (the cooldown is already running).
+            if (CTG2.Ability2Keybind.JustPressed && selectedClass == 16 && Player.GetModPlayer<MutantAbilityPlayer>().InChrysalis)
+                Player.GetModPlayer<MutantAbilityPlayer>().EndChrysalis();
+            else if (CTG2.Ability2Keybind.JustPressed && cooldown2 == 0 && playerManager.playerState == PlayerManager.PlayerState.Active && !Player.HasBuff(BuffID.Webbed)) // Only activate if not on cooldown
             {
                 switch (selectedClass)
                 {
@@ -1733,6 +1728,10 @@ namespace CTG2.Content
                     case 15:
                         SetCooldown2(10);
                         TreeOnUse2();
+                        break;
+                    case 16:
+                        if (Player.GetModPlayer<MutantAbilityPlayer>().TryStartChrysalis())
+                            SetCooldown2(20);
                         break;
                     case 18:
                         SetCooldown2(45);

@@ -898,6 +898,47 @@ public class UIManager : ModSystem
             centerX += 48;
             destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
         }
+        else if (selectedClass == 16)
+        {
+            // The swap borrows Chaos State's icon, as its buff does; Chrysalis uses its own buff's.
+            Texture2D[] icons =
+            {
+                ModContent.Request<Texture2D>("Terraria/Images/Buff_" + BuffID.ChaosState).Value,
+                ModContent.Request<Texture2D>("CTG2/Content/Buffs/WovenChrysalis").Value
+            };
+            var mutant = Main.LocalPlayer.GetModPlayer<MutantAbilityPlayer>();
+
+            iconSize = 32;
+            centerX = Main.screenWidth / 2 - 24;
+            centerY = Main.screenHeight - 40;
+
+            // Swap: greyed while swapping now would be slow, showing how long it would take. Then Chrysalis.
+            float swapSeconds = mutant.NextSwapTicks / 60f;
+            string[] labels =
+            {
+                swapSeconds > 0f ? swapSeconds.ToString("0.0") : null,
+                abilities.cooldown2 > 0 ? $"{(int)Math.Ceiling(abilities.cooldown2 / 60f)}" : null
+            };
+
+            for (int i = 0; i < labels.Length; i++)
+            {
+                string label = labels[i];
+                destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
+                Main.spriteBatch.Draw(icons[i], destRect, label == null ? Color.White : Color.Gray * 0.6f);
+
+                if (label != null)
+                {
+                    DynamicSpriteFont font = FontAssets.MouseText.Value;
+                    Vector2 textSize = font.MeasureString(label);
+                    Vector2 textPos = new Vector2(centerX - textSize.X / 2f, centerY - textSize.Y / 2f);
+                    Utils.DrawBorderString(Main.spriteBatch, label, textPos, Color.White);
+                }
+
+                centerX += 48;
+            }
+
+            return; // no healing items in either form, so no potion icon
+        }
         else
         {
             Texture2D icon = ModContent.Request<Texture2D>("CTG2/Content/ClientSide/AbilityIcon").Value;

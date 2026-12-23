@@ -192,7 +192,8 @@ namespace CTG2
     PaladinDash = 146,      // client to server to the other clients: a Paladin's shield bash dash (active, velocity, position)
     TikiTotemSpend = 147,   // client to server: a Tiki Priest fired a bolt from their totem (npc index, its cost in hundredths of a percent of the totem's maximum health, whether it was the spore cloud)
     TikiThrowTotem = 148,   // client to server: a Tiki Priest throws a new totem (start, target, team, percent of full health and lifetime)
-    TikiResummonTotem = 149 // client to server: a Tiki Priest throws their live totem again (start, target)
+    TikiResummonTotem = 149, // client to server: a Tiki Priest throws their live totem again (start, target)
+    SpineHealText = 150     // client to server to the other clients: a Rotted Spine swing healed its wielder (byte owner, short amount)
     }
 
     public class CTG2 : Mod
@@ -336,6 +337,12 @@ namespace CTG2
         public override void Load()
         {
             CtgNativeDiscordLibraryLoader.Register(this);
+
+            // Added by hand, after everything autoloaded, so their IDs come last: saved and hard-coded ID numbers stay put.
+            AddContent<global::CTG2.Content.Buffs.RottedRegen>();
+            AddContent<global::CTG2.Content.Items.RottedSpineThrust>();
+            AddContent<global::CTG2.Content.Items.RottedSpineSwing>();
+            AddContent<global::CTG2.Content.Items.RottedSpine>();
 
             //MusicLoader.AddMusic(this, "Assets/Music/clashroyaleOT");
             base.Load();
@@ -1571,6 +1578,7 @@ namespace CTG2
                         abils.class13EndTimer = class13EndTimer;
                         abils.class15AbilityTimer = class15AbilityTimer;
                         abils.mutantState = mutantState;
+                        Main.player[playerindd].GetModPlayer<MutantAbilityPlayer>().ResetState();
                         abils.class17EndTimer = class17EndTimer;
                     }
                     break;
@@ -1878,6 +1886,28 @@ namespace CTG2
                     else
                     {
                         Main.LocalPlayer.AddBuff(ModContent.BuffType<global::CTG2.Content.Buffs.WardOfAvalon>(), PaladinAbilityPlayer.AvalonBuffTicks);
+                    }
+
+                    break;
+                }
+                case (byte)MessageType.SpineHealText:
+                {
+                    int healed = reader.ReadByte();
+                    int amount = reader.ReadInt16();
+                    if (Main.netMode == NetmodeID.Server) healed = whoAmI; // never a client-supplied index
+                    if (healed >= Main.maxPlayers) break;
+
+                    if (Main.netMode == NetmodeID.Server)
+                    {
+                        ModPacket healRelay = mod.GetPacket();
+                        healRelay.Write((byte)MessageType.SpineHealText);
+                        healRelay.Write((byte)healed);
+                        healRelay.Write((short)amount);
+                        healRelay.Send(-1, healed);
+                    }
+                    else
+                    {
+                        global::CTG2.Content.Items.RottedSpinePlayer.ShowHeal(Main.player[healed], amount);
                     }
 
                     break;

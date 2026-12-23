@@ -1,6 +1,15 @@
 # This file will automatically update with entries for new content after a build and reload.
 
 Items: {
+	RottedSpine: {
+		DisplayName: Rotted Spine
+		Tooltip:
+			'''
+			Thrusts like a spear; hits grow it up to three stages and knit your flesh
+			Right click spends the stages on a swing that flings you forward and heals
+			'''
+	}
+
 	Verdict: {
 		DisplayName: Verdict
 		Tooltip:
@@ -279,6 +288,8 @@ Projectiles: {
 	PaladinBashHit.DisplayName: Paladin Bash Hit
 	TikiBolt.DisplayName: Tiki Bolt
 	TikiLeaf.DisplayName: Tiki Leaf
+	RottedSpineThrust.DisplayName: Rotted Spine Thrust
+	RottedSpineSwing.DisplayName: Rotted Spine Swing
 }
 
 Tiles: {
@@ -415,6 +426,21 @@ Buffs: {
 	OvertimeBuff: {
 		DisplayName: Overtime Buff
 		Description: Mods.CTG2.Buffs.OvertimeBuff.Description
+	}
+
+	Transmutating: {
+		DisplayName: Transmutating
+		Description: Your body is changing form
+	}
+
+	RottedRegen: {
+		DisplayName: Rotted Vigor
+		Description: Slowly knitting flesh: 6 health over 4 seconds
+	}
+
+	WovenChrysalis: {
+		DisplayName: Chrysalis
+		Description: Sealed in a shell: more defense, no knockback and faster healing. A hit breaks it
 	}
 }
 
