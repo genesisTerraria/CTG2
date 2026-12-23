@@ -900,10 +900,10 @@ public class UIManager : ModSystem
         }
         else if (selectedClass == 16)
         {
-            // The swap borrows Chaos State's icon, as its buff does; Chrysalis uses its own buff's.
+            // Each slot uses its own buff's icon.
             Texture2D[] icons =
             {
-                ModContent.Request<Texture2D>("Terraria/Images/Buff_" + BuffID.ChaosState).Value,
+                ModContent.Request<Texture2D>("CTG2/Content/Buffs/Transmutating").Value,
                 ModContent.Request<Texture2D>("CTG2/Content/Buffs/WovenChrysalis").Value
             };
             var mutant = Main.LocalPlayer.GetModPlayer<MutantAbilityPlayer>();

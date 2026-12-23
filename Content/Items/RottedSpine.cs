@@ -276,7 +276,12 @@ namespace CTG2.Content.Items
 
         protected abstract void Reward(RottedSpinePlayer spine);
 
-        public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone) => Landed();
+        // Mobs and target dummies only reward a hit in test mode (and leave a player hit by the same attack free to count).
+        public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
+        {
+            if (global::CTG2.Content.Commands.TestMode.Enabled)
+                Landed();
+        }
 
         /// <summary>False (and the projectile gone) if the owner can no longer be holding the spine.</summary>
         protected bool StillHeld()
@@ -331,16 +336,6 @@ namespace CTG2.Content.Items
         private static readonly SoundStyle ThrustSound = new SoundStyle("Terraria/Sounds/Custom/dd2_goblin_bomber_throw_0");
 
         protected override void Reward(RottedSpinePlayer spine) => spine.ThrustLanded();
-
-        // Mobs and target dummies only charge the right click in test mode. They still give the regen, and leave a
-        // player hit by the same thrust free to count.
-        public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
-        {
-            if (global::CTG2.Content.Commands.TestMode.Enabled)
-                Landed();
-            else
-                Owner.AddBuff(ModContent.BuffType<RottedRegen>(), RottedRegen.Ticks);
-        }
 
         private float Reach
         {
