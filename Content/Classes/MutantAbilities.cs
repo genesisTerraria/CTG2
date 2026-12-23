@@ -102,6 +102,13 @@ namespace CTG2.Content.Classes
             swapWindow = 0;
         }
 
+        // PostUpdate does not run while dead: without this, a swap cut short by death would finish after respawning.
+        public override void UpdateDead()
+        {
+            if (Player.whoAmI == Main.myPlayer)
+                ResetState();
+        }
+
         public override void PostUpdate()
         {
             Animate();
@@ -111,7 +118,7 @@ namespace CTG2.Content.Classes
                 return;
 
             var playerManager = Player.GetModPlayer<PlayerManager>();
-            if (Player.dead || Player.ghost || playerManager.currentClass?.AbilityID != 16 || playerManager.playerState != PlayerManager.PlayerState.Active)
+            if (Player.ghost || playerManager.currentClass?.AbilityID != 16 || playerManager.playerState != PlayerManager.PlayerState.Active)
             {
                 ResetState();
                 return;

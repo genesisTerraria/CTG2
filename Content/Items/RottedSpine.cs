@@ -177,6 +177,17 @@ namespace CTG2.Content.Items
                 Player.velocity.X = Math.Sign(flingVelocity) * Math.Min(Math.Abs(flingVelocity), 4f);
         }
 
+        // PostUpdate does not run while dead, so death is handled here.
+        public override void UpdateDead()
+        {
+            if (Player.whoAmI != Main.myPlayer)
+                return;
+
+            SpendStages();
+            flingTimer = 0;
+            testRegenTimer = 0;
+        }
+
         public override void PostUpdate()
         {
             if (Player.whoAmI != Main.myPlayer)
@@ -185,7 +196,7 @@ namespace CTG2.Content.Items
             var playerManager = Player.GetModPlayer<PlayerManager>();
             bool regenForm = playerManager.currentClass?.AbilityID == 16 && Player.GetModPlayer<Abilities>().mutantState == 2;
 
-            if (Player.dead || Player.ghost || !regenForm || playerManager.playerState != PlayerManager.PlayerState.Active)
+            if (Player.ghost || !regenForm || playerManager.playerState != PlayerManager.PlayerState.Active)
             {
                 SpendStages();
                 flingTimer = 0;
