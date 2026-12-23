@@ -9,8 +9,6 @@ namespace CTG2.Content.Buffs
     // Buff IDs follow class names: this one has to stay after "Transmutated" or the numbers in clientconfig.json shift.
     public class Transmutating : ModBuff
     {
-        public override string Texture => "Terraria/Images/Buff_" + BuffID.ChaosState;
-
         public override void SetStaticDefaults()
         {
             Main.debuff[Type] = true;
