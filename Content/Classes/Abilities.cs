@@ -930,14 +930,14 @@ namespace CTG2.Content
                     {
                         offsetXLow = 0;
                         offsetXHigh = 13;
-                        offsetYLow = -4;
+                        offsetYLow = -3;
                         offsetYHigh = 1;
                     }
                     else
                     {
                         offsetXLow = -13;
                         offsetXHigh = 0;
-                        offsetYLow = -4;
+                        offsetYLow = -3;
                         offsetYHigh = 1;
                     }
                 }
@@ -945,15 +945,15 @@ namespace CTG2.Content
                 {
                     if (mouseOffset.Y > 0)
                     {
-                        offsetXLow = -3;
-                        offsetXHigh = 3;
+                        offsetXLow = -2;
+                        offsetXHigh = 2;
                         offsetYLow = 0;
                         offsetYHigh = 13;
                     }
                     else
                     {
-                        offsetXLow = -3;
-                        offsetXHigh = 3;
+                        offsetXLow = -2;
+                        offsetXHigh = 2;
                         offsetYLow = -13;
                         offsetYHigh = 0;
                     }
@@ -1306,12 +1306,14 @@ namespace CTG2.Content
             {
                 case 1:
                     SetInventory(class16RegenData, false);
+                    Player.GetModPlayer<ClassSystem>().ApplyClassStats(class16RegenData);
                     mutantState = 2;
 
                     break;
 
                 case 2:
                     SetInventory(class16RushData, true);
+                    Player.GetModPlayer<ClassSystem>().ApplyClassStats(class16RushData);
                     mutantState = 1;
 
                     break;

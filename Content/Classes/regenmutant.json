@@ -1,9 +1,10 @@
 {
   "HealthPoints": 100,
   "ManaPoints": 1,
-  "BonusDefense": 0,
+  "BonusDefense": 8,
   "BonusMoveSpeed": 0,
   "BonusRunAcceleration": 0,
+  "BonusJumpSpeed": 0,
   "InventoryItems": [
     {
       "Name": "Upgraded Shardstone Pickaxe",

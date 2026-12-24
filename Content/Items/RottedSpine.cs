@@ -302,6 +302,7 @@ namespace CTG2.Content.Items
             Projectile.penetrate = -1;
             Projectile.tileCollide = false;
             Projectile.netImportant = true;
+            Projectile.ownerHitCheck = true; // the Rotted Fork's wall rule: reaches around corners, not through one block holes
             Projectile.timeLeft = 60;
             Projectile.usesLocalNPCImmunity = true;
             Projectile.localNPCHitCooldown = -1;
@@ -377,7 +378,6 @@ namespace CTG2.Content.Items
         private const float BaseReach = 146f;     // the Rotted Fork's
         private const float ReachPerStage = 15f; // about a tile; the sprites grow by the same
         private const float StartReach = 24f;
-        private const float HeadLength = 40f;     // how much of it still cuts when a wall stops the point
         private const float EndReach = 0.65f;     // of full reach: it vanishes here rather than sliding back behind the player
 
         private static readonly SoundStyle ThrustSound = new SoundStyle("Terraria/Sounds/Custom/dd2_goblin_bomber_throw_0");
@@ -441,20 +441,6 @@ namespace CTG2.Content.Items
             RedDust(along + Main.rand.NextVector2Circular(3f, 3f), Vector2.Zero, 0.7f + 0.15f * Stage);
 
             Lighting.AddLight(Projectile.Center, 0.35f + 0.12f * Stage, 0.02f, 0.04f);
-        }
-
-        // The head, and a little past the tip while still going out. It reaches as far as the first block in the way.
-        public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox)
-        {
-            Vector2 shoulder = Owner.RotatedRelativePoint(Owner.MountedCenter);
-            Vector2 aim = Projectile.velocity.SafeNormalize(Vector2.UnitX);
-            float tip = Reach;
-            float past = Timer <= OutTicks + HoldTicks ? 11f + 23f * MathHelper.Clamp(Timer / OutTicks, 0f, 1f) : 10f;
-
-            float end = VerdictSwing.ClearDistance(shoulder, aim, tip + past);
-            float start = Math.Max(0f, Math.Min(tip - 10f, end - HeadLength));
-            float point = 0f;
-            return Collision.CheckAABBvLineCollision(targetHitbox.TopLeft(), targetHitbox.Size(), shoulder + aim * start, shoulder + aim * end, 20f, ref point);
         }
 
         public override bool PreDraw(ref Color lightColor)
@@ -549,8 +535,7 @@ namespace CTG2.Content.Items
             float point = 0f;
             for (int step = 0; step <= 3; step++)
             {
-                Vector2 direction = AngleAt(Timer - step / 4f).ToRotationVector2();
-                Vector2 end = Hand + direction * VerdictSwing.ClearDistance(Hand, direction, SpineLength);
+                Vector2 end = Hand + AngleAt(Timer - step / 4f).ToRotationVector2() * SpineLength;
                 if (Collision.CheckAABBvLineCollision(targetHitbox.TopLeft(), targetHitbox.Size(), Hand, end, HitWidth, ref point))
                     return true;
             }
