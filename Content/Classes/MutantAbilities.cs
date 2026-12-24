@@ -22,8 +22,8 @@ namespace CTG2.Content.Classes
         public const int MaxTransformTicks = 150;
 
         public const int ChrysalisTicks = 2 * 60;
-        private const int ChrysalisDefense = 20;
-        private const int ChrysalisLifeRegen = 10; // in half-HP per second, so +5 HP/s
+        private const int ChrysalisDefense = 30;
+        private const int ChrysalisLifeRegen = 12; // in half-HP per second, so +6 HP/s: 12 over the full shell
 
         // The transform buff lasts at least this long so that an instant swap is still visible. It doesn't lock the player.
         private const int MinAnimationTicks = 18;
@@ -147,7 +147,6 @@ namespace CTG2.Content.Classes
                 return;
 
             Player.statDefense += ChrysalisDefense;
-            Player.noKnockback = true;
         }
 
         public override void UpdateLifeRegen()
@@ -156,7 +155,7 @@ namespace CTG2.Content.Classes
                 Player.lifeRegen += ChrysalisLifeRegen;
         }
 
-        // Any hit breaks the shell. The defense and knockback immunity were set earlier this tick, so they still cover this hit.
+        // Any hit breaks the shell. The defense was added earlier this tick, so it still covers this hit.
         public override void OnHurt(Player.HurtInfo info) => EndChrysalis();
 
         public override void HideDrawLayers(PlayerDrawSet drawInfo)

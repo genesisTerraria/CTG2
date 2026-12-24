@@ -440,7 +440,7 @@ Buffs: {
 
 	WovenChrysalis: {
 		DisplayName: Chrysalis
-		Description: Sealed in a shell: more defense, no knockback and faster healing. A hit breaks it
+		Description: Sealed in a shell: more defense and faster healing. A hit breaks it
 	}
 }
 
