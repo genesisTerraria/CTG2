@@ -91,8 +91,7 @@ namespace CTG2.Content.Items
     public class RottedSpinePlayer : ModPlayer
     {
         public const int MaxStages = 3;
-        private const int StageDecayTicks = 3 * 60;
-        private const int TestRegenTicks = 5 * 60; // test mode: a free stage this often, and none are lost
+        private const int TestRegenTicks = 5 * 60; // test mode: a free stage this often
         private const int FlingTicks = 10;
 
         public static readonly int[] SwingDamage = { 12, 18, 24 };
@@ -101,11 +100,12 @@ namespace CTG2.Content.Items
 
         // All owner-only; other clients see the stage count carried by the projectiles.
         public int Stages { get; private set; }
-        private int decayTimer;
         private int testRegenTimer;
         private ulong nextThrust;
         private int flingTimer;
         private float flingVelocity;
+        private int remoteFlingTicks;   // someone else's fling, as their packets describe it
+        private Vector2 remoteVelocity;
 
         public bool ThrustReady => Main.GameUpdateCount >= nextThrust;
 
@@ -115,14 +115,12 @@ namespace CTG2.Content.Items
         {
             int spent = Stages;
             Stages = 0;
-            decayTimer = 0;
             return spent;
         }
 
         public void ThrustLanded()
         {
             Stages = Math.Min(Stages + 1, MaxStages);
-            decayTimer = StageDecayTicks;
             Player.AddBuff(ModContent.BuffType<RottedRegen>(), RottedRegen.Ticks);
         }
 
@@ -159,13 +157,26 @@ namespace CTG2.Content.Items
 
         public override void PreUpdateMovement()
         {
-            if (Player.whoAmI != Main.myPlayer || flingTimer <= 0)
+            if (Player.whoAmI != Main.myPlayer)
+            {
+                // Keep the last velocity they sent until the packets stop.
+                if (remoteFlingTicks > 0)
+                {
+                    remoteFlingTicks--;
+                    Player.velocity = remoteVelocity;
+                    Player.fallStart = (int)(Player.position.Y / 16f);
+                }
+                return;
+            }
+
+            if (flingTimer <= 0)
                 return;
 
             // Chrysalis (or any freeze) takes over the movement and keeps the momentum, as it does after a dash.
             if (Player.frozen || Player.dead)
             {
                 flingTimer = 0;
+                SendFling(false);
                 return;
             }
 
@@ -175,6 +186,37 @@ namespace CTG2.Content.Items
 
             if (flingTimer == 0)
                 Player.velocity.X = Math.Sign(flingVelocity) * Math.Min(Math.Abs(flingVelocity), 4f);
+
+            SendFling(flingTimer > 0);
+        }
+
+        // Movement is only sent when a control changes, so the fling sends its own.
+        private void SendFling(bool active)
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+                return;
+
+            ModPacket packet = Mod.GetPacket();
+            packet.Write((byte)MessageType.SpineFling);
+            packet.Write((byte)Player.whoAmI);
+            packet.Write(active);
+            packet.WriteVector2(Player.velocity);
+            packet.WriteVector2(Player.position);
+            packet.Send();
+        }
+
+        public void ApplyRemoteFling(bool active, Vector2 velocity, Vector2 position)
+        {
+            if (Player.whoAmI == Main.myPlayer)
+                return;
+
+            Player.velocity = velocity;
+            // Close enough to keep moving on its own; far off (a late packet) snaps to where the owner is.
+            if (Vector2.DistanceSquared(Player.position, position) > 24f * 24f)
+                Player.position = position;
+
+            remoteVelocity = velocity;
+            remoteFlingTicks = active ? 4 : 0;
         }
 
         // PostUpdate does not run while dead, so death is handled here.
@@ -193,10 +235,9 @@ namespace CTG2.Content.Items
             if (Player.whoAmI != Main.myPlayer)
                 return;
 
+            // Stages are kept through form swaps: only dying, or a game ending or starting, clears them.
             var playerManager = Player.GetModPlayer<PlayerManager>();
-            bool regenForm = playerManager.currentClass?.AbilityID == 16 && Player.GetModPlayer<Abilities>().mutantState == 2;
-
-            if (Player.ghost || !regenForm || playerManager.playerState != PlayerManager.PlayerState.Active)
+            if (Player.ghost || playerManager.currentClass?.AbilityID != 16 || playerManager.playerState != PlayerManager.PlayerState.Active)
             {
                 SpendStages();
                 flingTimer = 0;
@@ -217,11 +258,6 @@ namespace CTG2.Content.Items
                     testRegenTimer = 0;
                     Stages++;
                 }
-            }
-            else if (Stages > 0 && --decayTimer <= 0)
-            {
-                Stages--;
-                decayTimer = StageDecayTicks;
             }
         }
 
@@ -265,7 +301,7 @@ namespace CTG2.Content.Items
             Projectile.DamageType = DamageClass.Melee;
             Projectile.penetrate = -1;
             Projectile.tileCollide = false;
-            Projectile.ownerHitCheck = true;
+            Projectile.netImportant = true;
             Projectile.timeLeft = 60;
             Projectile.usesLocalNPCImmunity = true;
             Projectile.localNPCHitCooldown = -1;
@@ -341,6 +377,7 @@ namespace CTG2.Content.Items
         private const float BaseReach = 146f;     // the Rotted Fork's
         private const float ReachPerStage = 15f; // about a tile; the sprites grow by the same
         private const float StartReach = 24f;
+        private const float HeadLength = 40f;     // how much of it still cuts when a wall stops the point
         private const float EndReach = 0.65f;     // of full reach: it vanishes here rather than sliding back behind the player
 
         private static readonly SoundStyle ThrustSound = new SoundStyle("Terraria/Sounds/Custom/dd2_goblin_bomber_throw_0");
@@ -406,19 +443,18 @@ namespace CTG2.Content.Items
             Lighting.AddLight(Projectile.Center, 0.35f + 0.12f * Stage, 0.02f, 0.04f);
         }
 
-        // It also hits a little way past its tip while still going out.
+        // The head, and a little past the tip while still going out. It reaches as far as the first block in the way.
         public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox)
         {
-            if (projHitbox.Intersects(targetHitbox))
-                return true;
+            Vector2 shoulder = Owner.RotatedRelativePoint(Owner.MountedCenter);
+            Vector2 aim = Projectile.velocity.SafeNormalize(Vector2.UnitX);
+            float tip = Reach;
+            float past = Timer <= OutTicks + HoldTicks ? 11f + 23f * MathHelper.Clamp(Timer / OutTicks, 0f, 1f) : 10f;
 
-            if (Timer > OutTicks + HoldTicks)
-                return false;
-
-            float out01 = MathHelper.Clamp(Timer / OutTicks, 0f, 1f);
-            Vector2 ahead = Projectile.Center + Projectile.velocity.SafeNormalize(Vector2.UnitX) * (6f + 18f * out01);
-            int size = (int)(10f + 10f * out01);
-            return Utils.CenteredRectangle(ahead, new Vector2(size, size)).Intersects(targetHitbox);
+            float end = VerdictSwing.ClearDistance(shoulder, aim, tip + past);
+            float start = Math.Max(0f, Math.Min(tip - 10f, end - HeadLength));
+            float point = 0f;
+            return Collision.CheckAABBvLineCollision(targetHitbox.TopLeft(), targetHitbox.Size(), shoulder + aim * start, shoulder + aim * end, 20f, ref point);
         }
 
         public override bool PreDraw(ref Color lightColor)
@@ -513,7 +549,8 @@ namespace CTG2.Content.Items
             float point = 0f;
             for (int step = 0; step <= 3; step++)
             {
-                Vector2 end = Hand + AngleAt(Timer - step / 4f).ToRotationVector2() * SpineLength;
+                Vector2 direction = AngleAt(Timer - step / 4f).ToRotationVector2();
+                Vector2 end = Hand + direction * VerdictSwing.ClearDistance(Hand, direction, SpineLength);
                 if (Collision.CheckAABBvLineCollision(targetHitbox.TopLeft(), targetHitbox.Size(), Hand, end, HitWidth, ref point))
                     return true;
             }

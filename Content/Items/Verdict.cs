@@ -208,7 +208,7 @@ namespace CTG2.Content.Items
         /// (at most <paramref name="max"/>). Swings are clipped to this, so they cannot hit through walls but are never blocked by terrain
         /// that is not actually in the way, however tight the tunnel.
         /// </summary>
-        protected static float ClearDistance(Vector2 origin, Vector2 direction, float max)
+        internal static float ClearDistance(Vector2 origin, Vector2 direction, float max)
         {
             const float step = 6f;
             for (float distance = step; distance <= max; distance += step)

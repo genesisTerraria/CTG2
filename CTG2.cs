@@ -189,7 +189,8 @@ namespace CTG2
         TikiTotemSpend = 147,   // client to server: a Tiki Priest fired a bolt from their totem (npc index, its cost in hundredths of a percent of the totem's maximum health, whether it was the spore cloud)
         TikiThrowTotem = 148,   // client to server: a Tiki Priest throws a new totem (start, target, team, percent of full health and lifetime)
         TikiResummonTotem = 149, // client to server: a Tiki Priest throws their live totem again (start, target)
-        SpineHealText = 150     // client to server to the other clients: a Rotted Spine swing healed its wielder (byte owner, short amount)
+        SpineHealText = 150,    // client to server to the other clients: a Rotted Spine swing healed its wielder (byte owner, short amount)
+        SpineFling = 151        // client to server to the other clients: a Rotted Spine swing is flinging its wielder (active, velocity, position)
     }
 
     public class CTG2 : Mod
@@ -1884,6 +1885,30 @@ namespace CTG2
                     else
                     {
                         global::CTG2.Content.Items.RottedSpinePlayer.ShowHeal(Main.player[healed], amount);
+                    }
+
+                    break;
+                }
+                case (byte)MessageType.SpineFling:
+                {
+                    int flung = reader.ReadByte();
+                    bool flinging = reader.ReadBoolean();
+                    Vector2 flingSpeed = reader.ReadVector2();
+                    Vector2 flingPosition = reader.ReadVector2();
+                    if (Main.netMode == NetmodeID.Server) flung = whoAmI; // never a client-supplied index
+                    if (flung >= Main.maxPlayers) break;
+
+                    Main.player[flung].GetModPlayer<global::CTG2.Content.Items.RottedSpinePlayer>().ApplyRemoteFling(flinging, flingSpeed, flingPosition);
+
+                    if (Main.netMode == NetmodeID.Server)
+                    {
+                        ModPacket flingRelay = mod.GetPacket();
+                        flingRelay.Write((byte)MessageType.SpineFling);
+                        flingRelay.Write((byte)flung);
+                        flingRelay.Write(flinging);
+                        flingRelay.WriteVector2(flingSpeed);
+                        flingRelay.WriteVector2(flingPosition);
+                        flingRelay.Send(-1, flung);
                     }
 
                     break;
