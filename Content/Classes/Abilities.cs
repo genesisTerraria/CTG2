@@ -172,7 +172,7 @@ namespace CTG2.Content
                     newItem.stack = 1;
                     Player.inventory[b] = newItem;
                 }
-                else if (Player.inventory[b].type == ItemID.Aglet || Player.inventory[b].type == ItemID.CrimsonHelmet || Player.inventory[b].type == ItemID.CrimsonScalemail || Player.inventory[b].type == ItemID.CrimsonGreaves ||
+                else if (Player.inventory[b].type == ItemID.AnkletoftheWind || Player.inventory[b].type == ItemID.CrimsonHelmet || Player.inventory[b].type == ItemID.CrimsonScalemail || Player.inventory[b].type == ItemID.CrimsonGreaves ||
                          Player.inventory[b].type == ItemID.CharmofMyths || Player.inventory[b].type == ItemID.WormScarf || Player.inventory[b].type == ItemID.FireGauntlet || Player.inventory[b].type == ItemID.FrozenTurtleShell ||
                          Player.inventory[b].type == ItemID.BlizzardinaBottle || Player.inventory[b].type == ItemID.EoCShield || Player.inventory[b].type == ItemID.Magiluminescence || Player.inventory[b].type == ItemID.DestroyerEmblem ||
                          Player.inventory[b].type == ItemID.DevilHorns || Player.inventory[b].type == ItemID.FlowerBoyShirt || Player.inventory[b].type == ItemID.FlowerBoyPants || Player.inventory[b].type == ItemID.LizardTail ||
@@ -186,11 +186,11 @@ namespace CTG2.Content
                 }
             }
 
-            // The Aglet must not be stashed through a swap in the trash slot or on the cursor either.
-            if (Player.trashItem.type == ItemID.Aglet)
+            // The Anklet must not be stashed through a swap in the trash slot or on the cursor either.
+            if (Player.trashItem.type == ItemID.AnkletoftheWind)
                 Player.trashItem.TurnToAir();
 
-            if (Player.whoAmI == Main.myPlayer && Main.mouseItem.type == ItemID.Aglet)
+            if (Player.whoAmI == Main.myPlayer && Main.mouseItem.type == ItemID.AnkletoftheWind)
                 Main.mouseItem.TurnToAir();
 
             for (int c = 0; c < Player.armor.Length; c++)
