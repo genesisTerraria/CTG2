@@ -65,6 +65,7 @@ namespace ClassesNamespace
         public int BonusDefense { get; set; } = 0;
         public float BonusMoveSpeed { get; set; } = 0f;
         public float BonusRunAcceleration { get; set; } = 0f;
+        public float BonusJumpSpeed { get; set; } = 0f; // added to jumpSpeedBoost: higher jumps higher
         public List<ItemData> InventoryItems { get; set; }
     }
 
@@ -83,6 +84,7 @@ namespace ClassesNamespace
         private int classBonusDefense = 0;
         private float classBonusMoveSpeed = 0;
         private float classBonusRunAcceleration = 0;
+        private float classBonusJumpSpeed = 0;
         public int clownSwapCaller = -1; //Gets updated by clownonuse to store who the caller is
 
         public int currentHP = 100;
@@ -171,6 +173,17 @@ namespace ClassesNamespace
             return -1;
         }
 
+        /// <summary>Takes on a class file's stats. Also used when Mutant changes form.</summary>
+        public void ApplyClassStats(CtgClass classData)
+        {
+            currentHP = classData.HealthPoints;
+            currentMana = classData.ManaPoints;
+            classBonusDefense = classData.BonusDefense;
+            classBonusMoveSpeed = classData.BonusMoveSpeed;
+            classBonusRunAcceleration = classData.BonusRunAcceleration;
+            classBonusJumpSpeed = classData.BonusJumpSpeed;
+        }
+
         private void SetInventory(CtgClass classData)
         {
             for (int i = Player.buffType.Length - 1; i >= 0; i--)
@@ -182,11 +195,7 @@ namespace ClassesNamespace
             //Player.statLife = classData.HealthPoints; set this after modifymax
             //Player.statLife = classData.HealthPoints; set this after modifymax
 
-            currentHP = classData.HealthPoints;
-            currentMana = classData.ManaPoints;
-            classBonusDefense = classData.BonusDefense;
-            classBonusMoveSpeed = classData.BonusMoveSpeed;
-            classBonusRunAcceleration = classData.BonusRunAcceleration;
+            ApplyClassStats(classData);
 
             Console.WriteLine($"Player hp is {currentHP}");
             Console.WriteLine($" {Player.name} - HP: {Player.statLife}/{Player.statLifeMax}, Mana: {Player.statMana}/{Player.statManaMax2}");
@@ -513,6 +522,7 @@ namespace ClassesNamespace
             Player.statDefense += classBonusDefense;
             Player.moveSpeed += classBonusMoveSpeed;
             Player.runAcceleration += classBonusRunAcceleration;
+            Player.jumpSpeedBoost += classBonusJumpSpeed;
         }
 
         public override void PreUpdate()
@@ -673,6 +683,7 @@ namespace ClassesNamespace
             packet.Write(classBonusDefense);
             packet.Write(classBonusMoveSpeed);
             packet.Write(classBonusRunAcceleration);
+            packet.Write(classBonusJumpSpeed);
             packet.Send(toWho, fromWho);
         }
 
@@ -687,6 +698,7 @@ namespace ClassesNamespace
             classBonusDefense = reader.ReadInt32();
             classBonusMoveSpeed = reader.ReadSingle();
             classBonusRunAcceleration = reader.ReadSingle();
+            classBonusJumpSpeed = reader.ReadSingle();
             // var playerManager = Player.GetModPlayer<PlayerManager>();
             // playerManager.playerState = (PlayerManager.PlayerState)reader.ReadInt32(); // new
         }
@@ -696,7 +708,7 @@ namespace ClassesNamespace
         var clientPlayerManager = clientPlayer.Player.GetModPlayer<PlayerManager>();
         var localPlayerManager = this.Player.GetModPlayer<PlayerManager>();
 
-        if (currentHP != clone.currentHP || currentMana != clone.currentMana || bonusHP != clone.bonusHP || classBonusDefense != clone.classBonusDefense || classBonusMoveSpeed != clone.classBonusMoveSpeed || classBonusRunAcceleration != clone.classBonusRunAcceleration || clientPlayerManager.playerState != localPlayerManager.playerState)
+        if (currentHP != clone.currentHP || currentMana != clone.currentMana || bonusHP != clone.bonusHP || classBonusDefense != clone.classBonusDefense || classBonusMoveSpeed != clone.classBonusMoveSpeed || classBonusRunAcceleration != clone.classBonusRunAcceleration || classBonusJumpSpeed != clone.classBonusJumpSpeed || clientPlayerManager.playerState != localPlayerManager.playerState)
         {
             SyncPlayer(-1, Main.myPlayer); //this is causing a lot of lag
         }
@@ -714,6 +726,7 @@ namespace ClassesNamespace
             clone.classBonusDefense = classBonusDefense;
             clone.classBonusMoveSpeed = classBonusMoveSpeed;
             clone.classBonusRunAcceleration = classBonusRunAcceleration;
+            clone.classBonusJumpSpeed = classBonusJumpSpeed;
             PlayerManager playerManager = targetCopy.Player.GetModPlayer<PlayerManager>();
             playerManager.playerState = this.Player.GetModPlayer<PlayerManager>().playerState; 
         }

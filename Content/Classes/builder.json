@@ -4,6 +4,7 @@
   "BonusDefense": 0,
   "BonusMoveSpeed": 0,
   "BonusRunAcceleration": 0,
+  "BonusJumpSpeed": 0,
   "InventoryItems": [
     {
       "Name": "Stardust Pickaxe",

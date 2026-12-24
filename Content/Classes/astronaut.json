@@ -4,6 +4,7 @@
   "BonusDefense": 8,
   "BonusMoveSpeed": 0,
   "BonusRunAcceleration": 0,
+  "BonusJumpSpeed": 0,
   "InventoryItems": [
     {
       "Name": "Upgraded Shardstone Pickaxe",

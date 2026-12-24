@@ -19,7 +19,7 @@ namespace CTG2.Content.Classes
     {
         // Swapping again this soon after the last swap costs time: MaxTransformTicks right away, falling linearly to nothing.
         public const int SwapWindowTicks = 10 * 60;
-        public const int MaxTransformTicks = 150;
+        public const int MaxTransformTicks = 120;
 
         public const int ChrysalisTicks = 2 * 60;
         private const int ChrysalisDefense = 30;
