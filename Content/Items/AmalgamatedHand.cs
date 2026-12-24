@@ -753,7 +753,10 @@ namespace CTG2.Content.Items {
 					shouldMakeSound = true;
 				}
 
-				Projectile.position.X += Projectile.velocity.X;
+				// This moves it up against the tile. In liquid the game does that itself afterwards, with a copy of the velocity taken
+				// before this bounce, so doing it here too would push the flail into the block.
+				if (!Projectile.wet)
+					Projectile.position.X += Projectile.velocity.X;
 				Projectile.velocity.X = -oldVelocity.X * 0.2f;
 			}
 
@@ -762,7 +765,8 @@ namespace CTG2.Content.Items {
 					shouldMakeSound = true;
 				}
 
-				Projectile.position.Y += Projectile.velocity.Y;
+				if (!Projectile.wet)
+					Projectile.position.Y += Projectile.velocity.Y;
 				Projectile.velocity.Y = -oldVelocity.Y * 0.2f;
 			}
 

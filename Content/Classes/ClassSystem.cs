@@ -186,6 +186,9 @@ namespace ClassesNamespace
 
         private void SetInventory(CtgClass classData)
         {
+            // A freshly picked class starts with its own loadout, which for Mutant is the rush form.
+            Player.GetModPlayer<Abilities>().mutantState = 1;
+
             for (int i = Player.buffType.Length - 1; i >= 0; i--)
             {
                 Player.DelBuff(i);
@@ -345,8 +348,14 @@ namespace ClassesNamespace
 
             if (classData?.Buffs != null)
             {
+                // Mutant's two forms share one buff list; only the regeneration form gets its Swiftness.
+                bool rushMutant = classData.AbilityID == 16 && Player.GetModPlayer<Abilities>().mutantState == 1;
+
                 foreach (int buffId in classData.Buffs)
                 {
+                    if (rushMutant && buffId == BuffID.Swiftness)
+                        continue;
+
                     Player.AddBuff(buffId, 600);
                 }
             }
