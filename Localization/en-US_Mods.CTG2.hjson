@@ -1,6 +1,25 @@
 # This file will automatically update with entries for new content after a build and reload.
 
 Items: {
+	CarnivalTrinkets: {
+		DisplayName: Carnival Trinkets
+		Tooltip:
+			'''
+			Left click to throw a chakram
+			Right click to lob a Glitter Bomb, one at a time
+			Hit the bomb with the chakram to send it flying
+			'''
+	}
+
+	CarnivalBalloon: {
+		DisplayName: Carnival Balloon
+		Tooltip:
+			'''
+			Hold jump at the top of a jump, or press it again in midair, to float upward
+			Stand on the ground to refill the balloon
+			'''
+	}
+
 	RottedSpine: {
 		DisplayName: Rotted Spine
 		Tooltip:
@@ -287,6 +306,9 @@ Projectiles: {
 	TikiLeaf.DisplayName: Tiki Leaf
 	RottedSpineThrust.DisplayName: Rotted Spine Thrust
 	RottedSpineSwing.DisplayName: Rotted Spine Swing
+	GlitterBomb.DisplayName: Glitter Bomb
+	ClownFireworkMissile.DisplayName: Clown Firework Missile
+	ClownMirror.DisplayName: Clown Mirror
 }
 
 Tiles: {

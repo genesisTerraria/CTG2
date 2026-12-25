@@ -939,6 +939,39 @@ public class UIManager : ModSystem
 
             return; // no healing items in either form, so no potion icon
         }
+        else if (selectedClass == 12)
+        {
+            Texture2D[] icons =
+            {
+                ModContent.Request<Texture2D>("CTG2/Content/Classes/ClownAbilityIcons/ClownAbility1").Value,
+                ModContent.Request<Texture2D>("CTG2/Content/Classes/ClownAbilityIcons/ClownAbility2").Value
+            };
+            int[] cooldowns = { cooldown, abilities.cooldown2 };
+
+            iconSize = 32;
+            centerX = Main.screenWidth / 2 - 24;
+            centerY = Main.screenHeight - 40;
+
+            // Swap, then the mirror.
+            for (int i = 0; i < icons.Length; i++)
+            {
+                destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);
+                Main.spriteBatch.Draw(icons[i], destRect, cooldowns[i] <= 0 ? Color.White : Color.Gray * 0.6f);
+
+                if (cooldowns[i] > 0)
+                {
+                    DynamicSpriteFont font = FontAssets.MouseText.Value;
+                    string cdText = $"{(int)Math.Ceiling(cooldowns[i] / 60f)}";
+                    Vector2 textSize = font.MeasureString(cdText);
+                    Vector2 textPos = new Vector2(centerX - textSize.X / 2f, centerY - textSize.Y / 2f);
+                    Utils.DrawBorderString(Main.spriteBatch, cdText, textPos, Color.White);
+                }
+
+                centerX += 48;
+            }
+
+            return; // no potion icon
+        }
         else
         {
             Texture2D icon = ModContent.Request<Texture2D>("CTG2/Content/ClientSide/AbilityIcon").Value;
