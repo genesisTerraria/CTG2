@@ -944,15 +944,17 @@ public class UIManager : ModSystem
             Texture2D[] icons =
             {
                 ModContent.Request<Texture2D>("CTG2/Content/Classes/ClownAbilityIcons/ClownAbility1").Value,
-                ModContent.Request<Texture2D>("CTG2/Content/Classes/ClownAbilityIcons/ClownAbility2").Value
+                ModContent.Request<Texture2D>("CTG2/Content/Classes/ClownAbilityIcons/ClownAbility2").Value,
+                ModContent.Request<Texture2D>("CTG2/Content/Classes/ClownAbilityIcons/ClownAbility3").Value
             };
-            int[] cooldowns = { cooldown, abilities.cooldown2 };
+            var trinkets = Main.LocalPlayer.GetModPlayer<global::CTG2.Content.Items.CarnivalTrinketsPlayer>();
+            int[] cooldowns = { cooldown, abilities.cooldown2, trinkets.BombTicksLeft };
 
             iconSize = 32;
-            centerX = Main.screenWidth / 2 - 24;
+            centerX = Main.screenWidth / 2 - 48;
             centerY = Main.screenHeight - 40;
 
-            // Swap, then the mirror.
+            // Swap, the mirror, then the Glitter Bomb.
             for (int i = 0; i < icons.Length; i++)
             {
                 destRect = new Rectangle(centerX - iconSize / 2, centerY - iconSize / 2, iconSize, iconSize);

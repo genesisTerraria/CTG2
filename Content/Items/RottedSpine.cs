@@ -21,7 +21,7 @@ namespace CTG2.Content.Items
     [Autoload(false)]
     public class RottedSpine : ModItem
     {
-        public const int ThrustDamage = 28;
+        public const int ThrustDamage = 32;
         public const int ThrustCooldownTicks = 37; // the Rotted Fork's rate
         public const int UseTicks = 4;             // the projectiles hold the arm themselves
 
@@ -94,8 +94,8 @@ namespace CTG2.Content.Items
         private const int TestRegenTicks = 5 * 60; // test mode: a free stage this often
         private const int FlingTicks = 10;
 
-        public static readonly int[] SwingDamage = { 12, 18, 24 };
-        private static readonly int[] SwingHeal = { 4, 9, 16 };
+        public static readonly int[] SwingDamage = { 20, 26, 32 };
+        private static readonly int[] SwingHeal = { 8, 16, 25 };
         private static readonly float[] FlingSpeed = { 8f, 12f, 16f };
 
         // All owner-only; other clients see the stage count carried by the projectiles.

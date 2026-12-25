@@ -17,9 +17,9 @@ namespace CTG2.Content.Items
     [Autoload(false)]
     public class CarnivalTrinkets : ModItem
     {
-        private const int RepeatDelay = 60;     // ticks before the same click again
+        private const int ChakramDelay = 55;    // ticks before the chakram again
         private const int SwitchDelay = 25;     // ticks before the other click
-        private uint nextChakram, nextBomb;     // the game tick each click is ready again
+        private uint nextChakram;               // the game tick the chakram is ready again; the bomb's wait is the player's
         private const int BombDamage = 38;
         private const float BombThrowSpeed = 7f;
 
@@ -37,7 +37,9 @@ namespace CTG2.Content.Items
             Item.autoReuse = true;
             Item.noMelee = true;
             Item.noUseGraphic = true;
-            Item.shoot = ProjectileID.ThornChakram;
+            // Not the chakram: the game bars an item that shoots a boomerang from being used at all while one is out, which
+            // would bar the bomb too. Shoot throws the chakram itself.
+            Item.shoot = ModContent.ProjectileType<GlitterBomb>();
             Item.shootSpeed = 11f;
         }
 
@@ -46,25 +48,53 @@ namespace CTG2.Content.Items
         public override bool CanUseItem(Player player)
         {
             if (player.altFunctionUse != 2)
-                return Main.GameUpdateCount >= nextChakram;
+                return Main.GameUpdateCount >= nextChakram && player.ownedProjectileCounts[ProjectileID.ThornChakram] == 0;
 
-            return Main.GameUpdateCount >= nextBomb && player.ownedProjectileCounts[ModContent.ProjectileType<GlitterBomb>()] == 0;
+            return player.GetModPlayer<CarnivalTrinketsPlayer>().BombTicksLeft <= 0 && player.ownedProjectileCounts[ModContent.ProjectileType<GlitterBomb>()] == 0;
         }
 
         public override bool Shoot(Player player, EntitySource_ItemUse_WithAmmo source, Vector2 position, Vector2 velocity, int type, int damage, float knockback)
         {
             if (player.altFunctionUse != 2)
             {
-                nextChakram = Main.GameUpdateCount + RepeatDelay;
-                return true;
+                nextChakram = Main.GameUpdateCount + ChakramDelay;
+                Projectile.NewProjectile(source, position, velocity, ProjectileID.ThornChakram, damage, knockback, player.whoAmI);
+                return false;
             }
 
-            nextBomb = Main.GameUpdateCount + RepeatDelay;
+            player.GetModPlayer<CarnivalTrinketsPlayer>().StartBombCooldown();
 
             int bombDamage = (int)player.GetTotalDamage(Item.DamageType).ApplyTo(BombDamage);
             Projectile.NewProjectile(source, position, velocity.SafeNormalize(Vector2.UnitX) * BombThrowSpeed,
                 ModContent.ProjectileType<GlitterBomb>(), bombDamage, knockback, player.whoAmI);
             return false;
+        }
+    }
+
+    /// <summary>The wait between Glitter Bombs, shown with the ability icons and under the player.</summary>
+    public class CarnivalTrinketsPlayer : ModPlayer
+    {
+        private const int BombCooldown = 5 * 60;
+        private int bombCooldownLength = BombCooldown;
+
+        public int BombTicksLeft { get; private set; }
+        public float BombCharge => 1f - BombTicksLeft / (float)bombCooldownLength;
+
+        public void StartBombCooldown()
+        {
+            // As the abilities do: a second in test mode.
+            bombCooldownLength = global::CTG2.Content.Commands.TestMode.Enabled ? 60 : BombCooldown;
+            BombTicksLeft = bombCooldownLength;
+        }
+
+        public override void PostUpdate() => Recharge();
+
+        public override void UpdateDead() => Recharge();
+
+        private void Recharge()
+        {
+            if (BombTicksLeft > 0 && --BombTicksLeft == 0 && Player.whoAmI == Main.myPlayer)
+                SoundEngine.PlaySound(SoundID.MaxMana);
         }
     }
 

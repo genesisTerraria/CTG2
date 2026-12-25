@@ -457,7 +457,7 @@ Buffs: {
 
 	RottedRegen: {
 		DisplayName: Rotted Vigor
-		Description: Slowly knitting flesh: 6 health over 4 seconds
+		Description: Slowly knitting flesh: 8 health over 4 seconds
 	}
 
 	WovenChrysalis: {
