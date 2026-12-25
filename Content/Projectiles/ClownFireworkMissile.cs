@@ -59,7 +59,9 @@ namespace CTG2.Content.Projectiles
                 spark.noGravity = true;
             }
 
-            if (Projectile.owner != Main.myPlayer)
+            // localAI[1] marks a missile that has already moved someone. It never does so twice: a second swap would undo the
+            // first for one of the two.
+            if (Projectile.owner != Main.myPlayer || Projectile.localAI[1] != 0f)
                 return;
 
             Player owner = Main.player[Projectile.owner];
@@ -81,6 +83,7 @@ namespace CTG2.Content.Projectiles
                 if (!other.Hitbox.Intersects(Projectile.Hitbox))
                     continue;
 
+                Projectile.localAI[1] = 1f;    // before anything is sent
                 if (other.team == owner.team)
                     GoTo(owner, other.position);
                 else
