@@ -1396,6 +1396,8 @@ namespace CTG2
                         Vector2 oldPos = Main.player[id].position;
                         Main.player[id].Teleport(new Vector2(tpX, tpY));
                         Vector2 newPos = Main.player[id].position;
+                        // Others only hear where a player is when that player's controls change, so say it now.
+                        NetMessage.SendData(MessageID.PlayerControls, number: id);
                         //Main.NewText($"CLIENT: Teleported from {oldPos} to {newPos}!", Color.Green);
                     }
                     else
