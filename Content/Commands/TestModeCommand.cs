@@ -9,7 +9,8 @@ namespace CTG2.Content.Commands
 {
     /// <summary>
     /// Admin switch for things that only exist so abilities can be tried without a full match. While it is on:
-    /// the Paladin's Avalon bolt homes on mobs instead of teammates, and Verdict builds its hammer from spear hits on mobs.
+    /// the Paladin's Avalon bolt homes on mobs instead of teammates, and Verdict builds its hammer from spear hits on mobs,
+    /// and every ability cooldown is 1 second.
     /// More test behaviours can read <see cref="TestMode.Enabled"/> later.
     /// </summary>
     public class TestModeCommand : ModCommand
@@ -17,7 +18,7 @@ namespace CTG2.Content.Commands
         public override CommandType Type => CommandType.World;
         public override string Command => "testmode";
         public override string Usage => "/testmode";
-        public override string Description => "Toggles test mode (Avalon homes on mobs, Verdict's hammer builds off mobs, Rotted Spine stages refill). Admin only.";
+        public override string Description => "Toggles test mode (Avalon homes on mobs, Verdict's hammer builds off mobs, Rotted Spine stages refill, 1s ability cooldowns). Admin only.";
 
         public override void Action(CommandCaller caller, string input, string[] args)
         {

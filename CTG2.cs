@@ -344,6 +344,11 @@ namespace CTG2
             AddContent<global::CTG2.Content.Items.RottedSpineThrust>();
             AddContent<global::CTG2.Content.Items.RottedSpineSwing>();
             AddContent<global::CTG2.Content.Items.RottedSpine>();
+            AddContent<global::CTG2.Content.Items.CarnivalBalloon>();
+            AddContent<global::CTG2.Content.Items.GlitterBomb>();
+            AddContent<global::CTG2.Content.Items.CarnivalTrinkets>();
+            AddContent<global::CTG2.Content.Projectiles.ClownFireworkMissile>();
+            AddContent<global::CTG2.Content.Projectiles.ClownMirror>();
 
             //MusicLoader.AddMusic(this, "Assets/Music/clashroyaleOT");
             base.Load();

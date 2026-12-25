@@ -26,7 +26,7 @@ namespace CTG2.Content
 {
     public class Abilities : ModPlayer
     {
-        public const int ClownSwapRadiusTiles = 20;
+        public const int ClownSwapRadiusTiles = 31;
         public const float ClownSwapRadiusPixels = ClownSwapRadiusTiles * 16f;
         public const float ClownSwapRadiusPixelsSquared = ClownSwapRadiusPixels * ClownSwapRadiusPixels;
         public const int WhiteMageHealRadiusTiles = 16;
@@ -91,25 +91,6 @@ namespace CTG2.Content
                 return false;
 
             return Vector2.DistanceSquared(Player.Center, other.Center) <= ClownSwapRadiusPixelsSquared;
-        }
-
-        public bool IsValidClownSwapTarget(Player other)
-        {
-            if (!IsPlayerWithinClownSwapRadius(other) || other.ghost || other.team == 0 || Player.team == 0)
-                return false;
-
-            return Player.team != other.team;
-        }
-
-        public bool HasClownSwapTargetInRange()
-        {
-            foreach (Player other in Main.player)
-            {
-                if (IsValidClownSwapTarget(other))
-                    return true;
-            }
-
-            return false;
         }
 
         private bool IsPlayerWithinWhiteMageHealRadius(Player other)
@@ -445,8 +426,11 @@ namespace CTG2.Content
 
 
         /// <summary>Ability cooldowns shrink with level (beta gamemode, up to 25%); unchanged outside it.</summary>
+        // In test mode every ability is ready again after a second, so it can be tried over and over.
         private int ScaleCooldown(float ticks) =>
-            (int)Math.Round(ticks * Player.GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().CooldownMultiplier);
+            global::CTG2.Content.Commands.TestMode.Enabled
+                ? 60
+                : (int)Math.Round(ticks * Player.GetModPlayer<global::CTG2.Content.Leveling.PlayerLevel>().CooldownMultiplier);
 
         private void SetCooldown(float seconds)
         {
@@ -1044,125 +1028,60 @@ namespace CTG2.Content
         }
 
 
-        private void ClownOnUse() //not finished
+        private void ClownOnUse()
         {
-            Player.AddBuff(BuffID.Electrified, 60);
-            Player.AddBuff(BuffID.WitheredWeapon, 60);
-
             var mod = ModContent.GetInstance<CTG2>();
+
+            // Electrified for as long as the missile can fly, so others can see a swap is coming.
+            Player.AddBuff(BuffID.Electrified, Projectiles.ClownFireworkMissile.FlightTicks);
             ModPacket packet = mod.GetPacket();
             packet.Write((byte)MessageType.RequestAddBuff);
             packet.Write(Player.whoAmI);
             packet.Write(BuffID.Electrified);
-            packet.Write(60);
+            packet.Write(Projectiles.ClownFireworkMissile.FlightTicks);
             packet.Send();
 
-            packet = mod.GetPacket();
-            packet.Write((byte)MessageType.RequestAddBuff);
-            packet.Write(Player.whoAmI);
-            packet.Write(BuffID.WitheredWeapon);
-            packet.Write(60);
-
-            foreach (Player other in Main.player)
-            {
-                if (IsPlayerWithinClownSwapRadius(other))
-                {
-                    ModPacket audioPacket = mod.GetPacket();
-                    audioPacket.Write((byte)MessageType.RequestAudioToClient);
-                    audioPacket.Write("CTG2/Content/Classes/ClownSwap");
-                    audioPacket.Write(other.whoAmI);
-                    audioPacket.Send();
-                }
-            }
-
-            ModPacket audioPacketSelf = mod.GetPacket();
-            audioPacketSelf.Write((byte)MessageType.RequestAudioToClient);
-            audioPacketSelf.Write("CTG2/Content/Classes/ClownSwap");
-            audioPacketSelf.Write(Player.whoAmI);
-            audioPacketSelf.Send();
-
-            Player.GetModPlayer<ClassSystem>().clownSwapCaller = Player.whoAmI; //Gives this reference to clownpoststatus
-
-            class12SwapTimer = 60;
+            Vector2 direction = (Main.MouseWorld - Player.Center).SafeNormalize(Vector2.UnitX * Player.direction);
+            Projectile.NewProjectile(Player.GetSource_Misc("ClownSwap"), Player.Center, direction * Projectiles.ClownFireworkMissile.Speed,
+                ModContent.ProjectileType<Projectiles.ClownFireworkMissile>(), 0, 0f, Player.whoAmI);
 
             playedSound = false;
         }
 
-
-        private void ClownPostStatus()
+        // A deflector mirror at the cursor, or as far toward it as the Clown can reach, facing back at them.
+        private void ClownOnUse2()
         {
-            if (Player.GetModPlayer<ClassSystem>().clownSwapCaller != Player.whoAmI) //Run this only for the person who called it 
-                return; 
-                
-            if (class12SwapTimer != -1){ class12SwapTimer--; }
+            Vector2 offset = Main.MouseWorld - Player.Center;
+            if (offset.Length() > Projectiles.ClownMirror.PlaceRadius)
+                offset = Vector2.Normalize(offset) * Projectiles.ClownMirror.PlaceRadius;
 
-            if (class12SwapTimer == 0)
+            float facing = offset == Vector2.Zero ? -MathHelper.PiOver2 : (-offset).ToRotation();
+            Projectile.NewProjectile(Player.GetSource_Misc("ClownMirror"), Player.Center + offset, Vector2.Zero,
+                ModContent.ProjectileType<Projectiles.ClownMirror>(), 0, 0f, Player.whoAmI, facing);
+        }
+
+        private bool clownCushionHeld;
+
+        // Pressing the ability again while the missile is out calls it off. The cooldown stays spent.
+        private bool TryCancelClownMissile(bool keyPressed)
+        {
+            bool cushion = Player.HeldItem.type == ItemID.WhoopieCushion && Player.controlUseItem;
+            bool pressed = keyPressed || (cushion && !clownCushionHeld);
+            clownCushionHeld = cushion;
+            if (!pressed)
+                return false;
+
+            foreach (Projectile projectile in Main.ActiveProjectiles)
             {
-                foreach (Player other in Main.player)
+                if (projectile.owner == Player.whoAmI && projectile.type == ModContent.ProjectileType<Projectiles.ClownFireworkMissile>())
                 {
-                    if (!IsValidClownSwapTarget(other))
-                        continue;
-
-                    float distance = Vector2.Distance(Player.Center, other.Center);
-                    if (distance < class12ClosestDist)
-                    {
-                        class12ClosestDist = (int)distance;
-                        class12ClosestPlayer = other;
-                    }
+                    projectile.Kill();
+                    Projectiles.ClownFireworkMissile.ClearIndicator(Player);
+                    return true;
                 }
-
-                if (class12ClosestPlayer != null)
-                {
-                    Vector2 tempPosition = Player.position;
-                    Vector2 tempPosition2 = class12ClosestPlayer.position;
-
-                    var mod = ModContent.GetInstance<CTG2>();
-
-                    //class12ClosestPlayer.Teleport(tempPosition);
-                    ModPacket packet1 = mod.GetPacket();
-                    packet1.Write((byte)MessageType.RequestTeleport);
-                    packet1.Write(Player.whoAmI);
-                    packet1.Write((int)tempPosition2.X);
-                    packet1.Write((int)tempPosition2.Y);
-                    packet1.Send();
-
-                    ModPacket packet2 = mod.GetPacket();
-                    packet2.Write((byte)MessageType.RequestTeleport);
-                    packet2.Write(class12ClosestPlayer.whoAmI);
-                    packet2.Write((int)tempPosition.X);
-                    packet2.Write((int)tempPosition.Y);
-                    packet2.Send();
-
-                    ModPacket packet3 = mod.GetPacket();
-                    packet3.Write((byte)MessageType.RequestAddBuff);
-                    packet3.Write(class12ClosestPlayer.whoAmI);
-                    packet3.Write(BuffID.WaterWalking);
-                    packet3.Write(180);
-                    packet3.Send();
-
-                    ModPacket packet4 = mod.GetPacket();
-                    packet4.Write((byte)MessageType.RequestAddBuff);
-                    packet4.Write(class12ClosestPlayer.whoAmI);
-                    packet4.Write(BuffID.ObsidianSkin);
-                    packet4.Write(180);
-                    packet4.Send();
-
-                    SoundEngine.PlaySound(SoundID.Item6, class12ClosestPlayer.Center);
-                    SoundEngine.PlaySound(SoundID.Item6, Player.Center);
-
-                    Main.NewText("Successfully swapped!");
-                    Player.GetModPlayer<ClassSystem>().clownSwapCaller = -1; //reset the caller after the logic is done
-                }
-                else
-                {
-                    Main.NewText("Swap was unsuccessful!");
-                }
-
-                class12ClosestDist = 99999;
-                class12ClosestPlayer = null;
             }
 
-            playedSound = false;
+            return false;
         }
 
 
@@ -1434,6 +1353,8 @@ namespace CTG2.Content
             if (ability1Pressed && selectedClass == 5)
                 Player.GetModPlayer<PaladinAbilityPlayer>().StopDash();
             bool ability1Consumed = false;
+            if (selectedClass == 12 && Player.whoAmI == Main.myPlayer && TryCancelClownMissile(ability1Pressed))
+                ability1Consumed = true;
 
             bool endedEarly = Player.dead || Player.ghost;
 
@@ -1639,7 +1560,7 @@ namespace CTG2.Content
 
                         break;
 
-                    case 12: //not finished
+                    case 12:
                         SetCooldown(30);
                         ClownOnUse();
 
@@ -1730,6 +1651,10 @@ namespace CTG2.Content
                         SetCooldown2(12);
                         MinerOnUse2();
                         break;
+                    case 12:
+                        SetCooldown2(10);
+                        ClownOnUse2();
+                        break;
                     case 14:
                         // Throws the live totem again; costs a little nature energy (and fails quietly without it).
                         if (Player.GetModPlayer<TikiPlayer>().TryResummon())
@@ -1770,7 +1695,6 @@ namespace CTG2.Content
             //BeastPostStatus();
             GladiatorPostStatus();
             PaladinPostStatus();
-            ClownPostStatus();
             TreePostStatus();
 
             if (!GameInfo.paused)
@@ -1844,23 +1768,12 @@ namespace CTG2.Content
 
             Abilities abilities = player.GetModPlayer<Abilities>();
             PlayerManager playerManager = player.GetModPlayer<PlayerManager>();
-            bool isClownWithCushion = string.Equals(playerManager.currentClass?.Name, "Clown", StringComparison.Ordinal)
-                && player.HeldItem.type == ItemID.WhoopieCushion;
             bool isWhiteMageWithCushion = playerManager.currentClass?.AbilityID == 9
                 && player.HeldItem.type == ItemID.WhoopieCushion;
-            bool shouldDrawClownRange = isClownWithCushion || abilities.class12SwapTimer > 0;
-            if (!shouldDrawClownRange && !isWhiteMageWithCushion)
+            if (!isWhiteMageWithCushion)
                 return;
 
             float pulse = 0.65f + 0.25f * (float)Math.Sin(Main.GlobalTimeWrappedHourly * 8f);
-            if (shouldDrawClownRange)
-            {
-                Color clownRingColor = abilities.HasClownSwapTargetInRange()
-                    ? new Color(90, 255, 140)
-                    : new Color(255, 140, 70);
-                DrawCircle(Main.spriteBatch, player.Center, Abilities.ClownSwapRadiusPixels, clownRingColor * pulse);
-            }
-
             if (isWhiteMageWithCushion)
             {
                 Color whiteMageRingColor = abilities.HasWhiteMageHealTargetInRange()
