@@ -27,7 +27,7 @@ namespace CTG2.Content.Buffs
         public override void UpdateLifeRegen()
         {
             if (Active)
-                Player.lifeRegen += 3; // half-HP per second: 1.5 HP/s
+                Player.lifeRegen += 4; // half-HP per second: 2 HP/s
         }
 
         public override void DrawEffects(PlayerDrawSet drawInfo, ref float r, ref float g, ref float b, ref float a, ref bool fullBright)

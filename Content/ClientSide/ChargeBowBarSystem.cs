@@ -96,6 +96,11 @@ public class ChargeBowBarSystem : ModSystem
         if (balloons.Equipped && balloons.Charge < 1f)
             DrawProgressBar(player, balloons.Charge, row++, new Color(55, 20, 45, 160), new Color(235, 80, 150, 215), new Color(255, 180, 215, 235), 0f);
 
+        // Clown: the next Glitter Bomb on its way
+        var trinkets = player.GetModPlayer<CarnivalTrinketsPlayer>();
+        if (trinkets.BombTicksLeft > 0)
+            DrawProgressBar(player, trinkets.BombCharge, row++, new Color(55, 30, 10, 160), new Color(245, 140, 40, 215), new Color(255, 215, 130, 235), 0f);
+
         // Regeneration Mutant: stages stored in the Rotted Spine
         if (player.HasItem(ModContent.ItemType<RottedSpine>()))
         {

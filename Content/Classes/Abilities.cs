@@ -1648,7 +1648,7 @@ namespace CTG2.Content
                         MinerOnUse2();
                         break;
                     case 12:
-                        SetCooldown2(10);
+                        SetCooldown2(5);
                         ClownOnUse2();
                         break;
                     case 14:

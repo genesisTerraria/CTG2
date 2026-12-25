@@ -263,6 +263,9 @@ namespace CTG2.Content.Classes
                     cloud.tileCollide = true;   // unlike the vanilla cloud, it does not pass through blocks
                     cloud.penetrate = 1;        // and it hits once
                     cloud.timeLeft = 60;        // and lingers for a second
+                    Vector2 centre = cloud.Center;
+                    cloud.width = cloud.height = 28;    // a tighter box than the vanilla 33
+                    cloud.Center = centre;
                     cloud.netUpdate = true;
                 }
 
